@@ -2622,7 +2622,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_11_25_01';
+const APP_BUILD = '26_12_09_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -4877,7 +4877,8 @@ function savePatientEdit(id) {
     // ① 간병비 자동 업데이트 (환자 일급 - 5,000원)
     if(p.pay) {
       const cgPay = Math.max(0, Number(p.pay) - 5000);
-      matched.forEach(c=>{ c.pay = String(cgPay); });
+      // (26_12_09_01) 간병 중 급여 인상이 등록된 간병인은 기본 일급(인상 전)을 덮어쓰지 않음 — 덮어쓰면 기간 전체가 새 일급으로 계산됨
+      matched.forEach(c=>{ if(getPayChanges(c).length) return; c.pay = String(cgPay); });
     }
 
     // ② 마감일 동시 업데이트 (startDate + duration 기반)
@@ -4913,7 +4914,9 @@ function savePatientEdit(id) {
           const _sameStart = !c.startDate ||
             (c.startDate === _oldPtStartDate && _endT(c.startTime) === _endT(_oldPtStartTime));
           if(_sameStart) {
+            const _psOld = c.startDate; // (26_12_09_01) 급여 인상 내역도 같은 근무건으로 따라가게
             c.startDate = p.startDate || c.startDate;
+            if(c.payChangesStart && c.payChangesStart === _psOld) c.payChangesStart = c.startDate;
             c.startTime = p.startTime || c.startTime;
           }
           recalcDuration(c, newEndDate); // 간병인 duration도 같이 재계산
@@ -6312,6 +6315,9 @@ function saveCg() {
       // 폼에 없는 필드(assignHistory, 컴플레인, 선지급, 배상보험 정보 등)가 통째로 사라지지 않도록
       // 기존 레코드 위에 폼에서 받은 값만 덮어씀 (완전 교체 금지)
       caregivers[idx] = Object.assign({}, before, cg);
+      // (26_12_09_01) 같은 환자 근무건의 시작일만 고친 경우 급여 인상 내역도 따라감 (다른 환자로 바뀌면 자동 무효)
+      if(before.payChangesStart && before.payChangesStart === before.startDate && caregivers[idx].startDate !== before.startDate
+         && String(caregivers[idx].patientId||'') === String(before.patientId||'')) caregivers[idx].payChangesStart = caregivers[idx].startDate;
 
       // 상태 드롭다운으로 직접 "종료"를 선택한 경우, 매칭된 환자가 있었다면 "중도종료"와
       // 동일하게 정리해줌 — 안 그러면 간병인은 "종료"인데 매칭 환자는 그대로 남아있는
@@ -6572,7 +6578,7 @@ function cgRowHTML(cg) {
         ${birthFromSSN(cg.ssn)?`<span>🎂 ${birthFromSSN(cg.ssn)}</span>`:''}
         <span>📅 ${cg.startDate||'—'} ${cg.startTime||''} → ${cg.endDate||'—'} ${cg.endTime||''}</span>
         <span>📞 ${formatPhone(cg.phone)||'—'}</span>
-        <span>💰 ${cg.pay?Number(cg.pay).toLocaleString()+'원/일':'—'}</span>
+        <span>💰 ${cg.pay?currentPayRate(cg).toLocaleString()+'원/일'+(getPayChanges(cg).length?' <b style="color:var(--teal)">↑인상</b>':''):'—'}</span>
         ${cg.specialty?`<span>⭐ ${cg.specialty}</span>`:''}
         ${(()=>{
           const total = calcTotalPay(cg);
@@ -6903,7 +6909,7 @@ function openCgDetail(id) {
         ['이름',cg.name],['나이/성별',(cg.age||'—')+'세 '+cg.gender],
         ['생년월일',birthFromSSN(cg.ssn)||'—'],
         ['연락처',cg.phone||'—'],['거주지',cg.region||'—'],
-        ['근무상태',cg.workStatus||'—'],['일급',cg.pay?Number(cg.pay).toLocaleString()+'원':'—'],
+        ['근무상태',cg.workStatus||'—'],['일급',cg.pay?(getPayChanges(cg).length?Number(cg.pay).toLocaleString()+'원 → '+currentPayRate(cg).toLocaleString()+'원':Number(cg.pay).toLocaleString()+'원'):'—'],
         ['경력',cg.career||'—'],['특화분야',cg.specialty||'—'],
         ['은행',cg.bankName+' '+cg.bankAccount+' ('+cg.bankHolder+')'],
         ['사고이력',cg.accident||'—'],
@@ -6946,6 +6952,7 @@ function openCgDetail(id) {
         <button style="border:none;background:none;color:var(--red);cursor:pointer;font-size:13px" onclick="deleteAdvance('${cg.id}','${a.id}')" title="삭제">✕</button>
       </div>
     `).join('') : ''}
+    ${cg.pay && cg.startDate ? renderPayRaiseSection(cg) : ''}
     ${cg.feedback?`<div style="font-size:12px;color:var(--gray);background:var(--surface2);border-radius:var(--rsm);padding:8px 10px;margin-bottom:.875rem">💬 보호자 피드백: ${cg.feedback}</div>`:''}
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:8px">🔗 매칭 환자${(pt && pt.recruitHistory && pt.recruitHistory.length) ? ` <span style="font-weight:400;text-transform:none;color:var(--amber)">(교체됨 · 이전 담당: ${pt.recruitHistory[pt.recruitHistory.length-1].prevCg||'—'})</span>` : ''}</div>
@@ -6993,7 +7000,7 @@ function openCgDetail(id) {
             // 예전엔 자투리 시간을 전부 OT(시간당 1만원)로만 쳐서 3일 12시간 근무가 3일+OT12시간(495,000원)으로 나와
             // 총 간병비(4일 500,000원)와 금액이 달랐음
             const totalPay = (h.pay && h.startDate && h.endDate) ? (() => {
-              const vw={pay:h.pay,startDate:h.startDate,startTime:h.startTime,endDate:h.endDate,endTime:h.endTime};
+              const vw={pay:h.pay,payChanges:h.payChanges,startDate:h.startDate,startTime:h.startTime,endDate:h.endDate,endTime:h.endTime};
               const pay=calcTotalPayAmount(vw);
               if(!(pay>0)) return '';
               const hpAmt=holidayPremiumSum(holidayPremiumBlocks(vw));
@@ -7099,6 +7106,90 @@ function deleteAdvance(cgId, advId) {
   if(!cg || !cg.advances) return;
   if(!confirm('이 선지급 내역을 삭제할까요?')) return;
   cg.advances = cg.advances.filter(a=>String(a.id)!==String(advId));
+  save();
+  openCgDetail(cgId);
+  refreshCalendarIfOpen();
+  toast('삭제됐어요');
+}
+
+// ─── (26_12_09_01) 간병 중 급여 인상 등록 UI (간병인 상세) ───
+function renderPayRaiseSection(cg) {
+  const list = getPayChanges(cg);
+  const raw = Array.isArray(cg.payChanges) ? cg.payChanges : [];
+  const stale = raw.length && !list.length && cg.payChangesStart && cg.payChangesStart !== cg.startDate; // 이전 근무건 인상
+  const defTime = cg.startTime || '08:00';
+  const rows = list.map(c => {
+    const d = parseLocalDate(c.date);
+    const md = d ? (d.getMonth()+1) + '/' + d.getDate() : c.date;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface2);border-radius:var(--rsm);padding:7px 12px;margin-bottom:5px;font-size:12px">
+        <span><b>${md} ${c.time}</b>부터 일급 <b style="color:var(--teal)">${c.pay.toLocaleString()}원</b></span>
+        <button style="border:none;background:none;color:var(--red);cursor:pointer;font-size:13px" onclick="deletePayRaise('${cg.id}','${c.id}')" title="삭제">✕</button>
+      </div>`;
+  }).join('');
+  return `<div class="hr"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--teal)">📈 급여 인상 (간병 중 변경)</div>
+      <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="togglePayRaiseForm('${cg.id}')">+ 인상 등록</button>
+    </div>
+    <div id="cg-payraise-form-${cg.id}" style="display:none;background:var(--teal-lt);border-radius:var(--rsm);padding:10px 12px;margin-bottom:8px">
+      <div class="g3" style="margin-bottom:6px">
+        <div class="field" style="margin-bottom:0"><label style="font-size:10px">적용 날짜</label><input type="date" id="raise-date-${cg.id}" value="${todayStr()}"></div>
+        <div class="field" style="margin-bottom:0"><label style="font-size:10px">적용 시간 (이 시각부터)</label><input type="time" id="raise-time-${cg.id}" value="${defTime}"></div>
+        <div class="field" style="margin-bottom:0"><label style="font-size:10px">오른 일급 (원)</label><input type="number" id="raise-pay-${cg.id}" placeholder="${currentPayRate(cg)||''}"></div>
+      </div>
+      <div style="font-size:11px;color:var(--gray);margin-bottom:8px">처음 일급 ${Number(cg.pay).toLocaleString()}원 · 시간을 근무 시작시각(${defTime})과 다르게 넣으면 그 하루는 시간 비율로 나눠 계산돼요</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal);flex:1;justify-content:center" onclick="savePayRaise('${cg.id}')">저장</button>
+        <button class="btn btn-sm" onclick="togglePayRaiseForm('${cg.id}')">취소</button>
+      </div>
+    </div>
+    ${list.length ? `<div style="font-size:12px;background:var(--surface2);border-radius:var(--rsm);padding:7px 12px;margin-bottom:5px">${(cg.startDate||'').slice(5).replace('-','/')} ${cg.startTime||''}부터 일급 <b>${Number(cg.pay).toLocaleString()}원</b> (처음)</div>` + rows : ''}
+    ${stale ? `<div style="font-size:11px;color:var(--gray);margin-bottom:5px">이전 근무건에 등록된 인상 내역은 이번 근무에는 적용되지 않아요</div>` : ''}`;
+}
+function togglePayRaiseForm(cgId) {
+  const form = document.getElementById('cg-payraise-form-' + cgId);
+  if(!form) return;
+  form.style.display = form.style.display === 'none' ? '' : 'none';
+}
+function savePayRaise(cgId) {
+  const cg = caregivers.find(c=>String(c.id)===String(cgId));
+  if(!cg) return;
+  const date = (document.getElementById('raise-date-' + cgId)||{}).value || '';
+  const time = (document.getElementById('raise-time-' + cgId)||{}).value || '';
+  const pay  = Number((document.getElementById('raise-pay-' + cgId)||{}).value);
+  if(!date) { toast('적용 날짜를 입력해주세요', true); return; }
+  if(!time) { toast('적용 시간을 입력해주세요', true); return; }
+  if(!pay || pay <= 0) { toast('오른 일급을 입력해주세요', true); return; }
+  if(!cg.startDate) { toast('간병 시작일이 없는 간병인이에요', true); return; }
+  const at = (parseLocalDate(date)||new Date(NaN)).getTime() + (Number(time.split(':')[0])*60 + Number(time.split(':')[1]||0))*60000;
+  const ws = _payWorkStartMs(cg);
+  if(!isNaN(ws) && at <= ws) { toast('근무 시작 이후 날짜·시간을 넣어주세요 (처음부터 바뀐 거면 간병인 수정에서 간병비를 고쳐주세요)', true); return; }
+  if(cg.endDate) {
+    const ed = parseLocalDate(cg.endDate);
+    const [eh=8, em=0] = (cg.endTime||'08:00').split(':').map(Number);
+    if(ed && at >= ed.getTime() + (eh*60+em)*60000) { toast('근무 마감 이후 시각이에요 — 마감일시를 확인해주세요', true); return; }
+  }
+  // 이전 근무건 인상 내역은 정리하고 이번 근무건 기준으로 새로 시작
+  let list = (Array.isArray(cg.payChanges) && cg.payChangesStart === cg.startDate) ? cg.payChanges.slice() : [];
+  list = list.filter(c => !(c && c.date === date && (c.time||'') === time)); // 같은 시각은 덮어씀
+  list.push({ id: genId(), date, time, pay: String(pay) });
+  list.sort((a,b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+  cg.payChanges = list;
+  cg.payChangesStart = cg.startDate;
+  markCgEdited(cg.id);
+  saveToAssignHistory(cg);
+  save();
+  openCgDetail(cgId);
+  refreshCalendarIfOpen();
+  toast(`✅ ${date.slice(5).replace('-','/')} ${time}부터 일급 ${pay.toLocaleString()}원 적용`);
+}
+function deletePayRaise(cgId, chgId) {
+  const cg = caregivers.find(c=>String(c.id)===String(cgId));
+  if(!cg || !Array.isArray(cg.payChanges)) return;
+  if(!confirm('이 급여 인상 내역을 삭제할까요?')) return;
+  cg.payChanges = cg.payChanges.filter(c => String(c && c.id) !== String(chgId));
+  markCgEdited(cg.id);
+  saveToAssignHistory(cg);
   save();
   openCgDetail(cgId);
   refreshCalendarIfOpen();
@@ -7380,6 +7471,10 @@ function extractDiagnosisKeywords(cg) {
   return Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
 }
 
+// (26_12_09_01) 이력에 남길 급여 인상 내역 — 이 근무건(시작일)에 해당하는 것만, 원본 형식으로
+function histPayChanges(cg) {
+  return getPayChanges(cg).map(c => ({ id: c.id || '', date: c.date, time: c.time, pay: String(c.pay) }));
+}
 function saveToAssignHistory(cg, overridePatientId) {
   const ptId = overridePatientId || cg.patientId || cg.earlyEndPatientId;
   if(!ptId) return;
@@ -7416,6 +7511,9 @@ function saveToAssignHistory(cg, overridePatientId) {
     if(cg.endDate) existing.endDate = cg.endDate;
     if(cg.endTime) existing.endTime = cg.endTime;
     if(!existing.diagnosis && pt.diagnosis) existing.diagnosis = pt.diagnosis; // 예전 이력에 병증이 비어있으면 지금이라도 채워둠
+    // (26_12_09_01) 급여 인상 내역도 같은 근무건 이력에 반영 (정산완료 이력은 금액이 확정됐으므로 그대로)
+    const _hpc = histPayChanges(cg);
+    if(!existing.settled && JSON.stringify(existing.payChanges||[]) !== JSON.stringify(_hpc)) { existing.payChanges = _hpc; touchHist(existing); }
     existing.status     = cg.workStatus || existing.status;
     existing.recordedAt = new Date().toLocaleDateString('ko-KR');
     // 이미 "정산완료"로 확인된 이력은 건드리지 않고, 아직이면 최신 금액으로 갱신
@@ -7435,6 +7533,7 @@ function saveToAssignHistory(cg, overridePatientId) {
     endDate:     cg.endDate   || '',
     endTime:     cg.endTime   || '',
     pay:         cg.pay       || '',
+    payChanges:  histPayChanges(cg),   // (26_12_09_01) 간병 중 급여 인상 (없으면 빈 배열)
     status:      cg.workStatus || '',   // 근무중/대기중/종료 상태 보존
     settled:     false,       // 정산 여부 — 캘린더에서 "정산 완료 처리"하면 true로 바뀜
     settleAmount,              // 기록 시점 기준 미정산 금액 (캘린더가 라이브 값 유실 시 이걸로 복구)
@@ -7652,8 +7751,8 @@ function applyEndToWorkPeriod(pt, per, newEndDate, newEndTime) {
     if(h && (h.endDate !== newEndDate || _endT(h.endTime) !== _endT(newEndTime))) {
       // 미정산 금액도 바뀐 근무시간만큼 보정 (이미 지급된 금액은 그대로이므로 총액 차이만 반영)
       if(!h.settled && typeof h.settleAmount === 'number') {
-        const vOld = { pay: h.pay, startDate: h.startDate, startTime: h.startTime, endDate: h.endDate, endTime: h.endTime };
-        const vNew = { pay: h.pay, startDate: h.startDate, startTime: h.startTime, endDate: newEndDate, endTime: newEndTime || '' };
+        const vOld = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, startTime: h.startTime, endDate: h.endDate, endTime: h.endTime };
+        const vNew = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, startTime: h.startTime, endDate: newEndDate, endTime: newEndTime || '' };
         h.settleAmount = Math.max(0, h.settleAmount + calcTotalPayAmount(vNew) - calcTotalPayAmount(vOld));
       }
       h.endDate = newEndDate;
@@ -12935,6 +13034,104 @@ function holidayPremiumNoteHtml(amount, days, color) {
   return '<div style="font-size:11px;font-weight:700;color:' + (color||'#C2185B') + ';margin-top:2px">🎉 명절할증 ' + days + '일 +' + Number(amount).toLocaleString() + '원 포함</div>';
 }
 
+// ─── (26_12_09_01) 간병 중 급여 인상 ───
+// 간병인 레코드에 cg.payChanges = [{ id, date:'YYYY-MM-DD', time:'HH:MM', pay:'150000' }] 로 저장.
+// cg.pay 는 "처음 일급(기본)" 그대로 두고, 입력한 날짜·시간부터 오른 일급을 적용함.
+// 일수 계산은 기존과 같이 시작시각 기준 24시간 블록 — 인상 시각이 블록 중간이면 그 블록(하루)은 시간 비율로 안분.
+// 예: 08:00 시작 일급 130,000 → 12/10 20:00부터 150,000 이면 12/10 08:00~12/11 08:00 하루 = 12h×130,000 + 12h×150,000 = 140,000원
+// cg.payChangesStart = 인상을 등록한 근무건의 시작일 — 재배정 등으로 시작일이 바뀐 새 근무건에는 적용 안 됨 (자동 무효)
+// OT(10시간 미만 자투리, 시간당 10,000원)·명절할증은 기존 규칙 그대로.
+function _payWorkStartMs(w) {
+  if(!w || !w.startDate) return NaN;
+  const d = parseLocalDate(w.startDate);
+  if(!d) return NaN;
+  const [sh=8, sm=0] = (w.startTime||'08:00').split(':').map(Number);
+  return d.getTime() + (sh*60+sm)*60000;
+}
+function getPayChanges(w) {
+  if(!w || !Array.isArray(w.payChanges) || !w.payChanges.length) return [];
+  if(w.payChangesStart && w.payChangesStart !== (w.startDate||'')) return []; // 다른 근무건에서 등록한 인상
+  const ws = _payWorkStartMs(w);
+  return w.payChanges.map(c => {
+    if(!c || !c.date || !(Number(c.pay) > 0)) return null;
+    const d = parseLocalDate(c.date);
+    if(!d) return null;
+    const [h=0, m=0] = String(c.time||'00:00').split(':').map(Number);
+    let ms = d.getTime() + (h*60+m)*60000;
+    if(isNaN(ms)) return null;
+    if(!isNaN(ws) && ms < ws) ms = ws; // 근무 시작 전 시각으로 넣었으면 시작부터 적용
+    return { id: c.id, date: c.date, time: c.time||'00:00', pay: Number(c.pay), ms };
+  }).filter(Boolean).sort((a,b) => a.ms - b.ms);
+}
+// 시각 ms 에 적용되는 일급
+function payRateAt(w, ms) {
+  let rate = Number(w && w.pay) || 0;
+  getPayChanges(w).forEach(c => { if(c.ms <= ms) rate = c.pay; });
+  return rate;
+}
+// 지금(또는 근무 마감 시각) 기준 일급 — 카드·상세 표시용
+function currentPayRate(w) {
+  if(!getPayChanges(w).length) return Number(w && w.pay) || 0;
+  let at = Date.now();
+  if(w.endDate) {
+    const ed = parseLocalDate(w.endDate);
+    const [eh=8, em=0] = (w.endTime||'08:00').split(':').map(Number);
+    if(ed) at = Math.min(at, ed.getTime() + (eh*60+em)*60000 - 1);
+  }
+  return payRateAt(w, at);
+}
+// idx번째 24시간 블록(시작시각 기준 idx일째)의 일급 — 인상 시각이 블록 중간이면 분 단위로 안분
+function payBlockAmount(w, idx) {
+  const base = Number(w && w.pay) || 0;
+  const chg = getPayChanges(w);
+  if(!chg.length) return base;
+  const DAY = 86400000;
+  const ws = _payWorkStartMs(w);
+  if(isNaN(ws)) return base;
+  const bs = ws + idx*DAY, be = bs + DAY;
+  let rate = base;
+  chg.forEach(c => { if(c.ms <= bs) rate = c.pay; });
+  const inner = chg.filter(c => c.ms > bs && c.ms < be);
+  if(!inner.length) return rate;
+  let sum = 0, cur = bs;
+  inner.forEach(c => { sum += (c.ms - cur) * rate; cur = c.ms; rate = c.pay; });
+  sum += (be - cur) * rate;
+  return Math.round(sum / DAY);
+}
+// fromIdx ~ toIdx-1 블록 일급 합계 (인상 없으면 기존과 똑같이 일급 × 일수)
+function payDaysAmount(w, fromIdx, toIdx) {
+  const base = Number(w && w.pay) || 0;
+  if(!(toIdx > fromIdx)) return 0;
+  if(!getPayChanges(w).length) return base * (toIdx - fromIdx);
+  let sum = 0;
+  for(let i = fromIdx; i < toIdx; i++) sum += payBlockAmount(w, i);
+  return sum;
+}
+// 표시용: 블록을 같은 금액끼리 묶은 줄 ["3일 × 130,000원 = 390,000원", "1일(12/10 20:00 인상 안분) 140,000원", ...]
+function payDaysBreakdownLines(w, days) {
+  const chg = getPayChanges(w);
+  if(!chg.length || days <= 0) return null;
+  const DAY = 86400000, ws = _payWorkStartMs(w);
+  const groups = [];
+  for(let i = 0; i < days; i++) {
+    const amt = payBlockAmount(w, i);
+    const bs = ws + i*DAY, be = bs + DAY;
+    const mid = chg.find(c => c.ms > bs && c.ms < be);
+    const key = amt + '|' + (mid ? mid.id || mid.ms : '');
+    const g = groups[groups.length-1];
+    if(g && g.key === key) g.n++; else groups.push({ key, amt, n: 1, mid });
+  }
+  if(groups.length <= 1 && !groups[0].mid) return null;
+  return groups.map(g => {
+    if(g.mid) {
+      const d = parseLocalDate(g.mid.date);
+      const md = d ? (d.getMonth()+1) + '/' + d.getDate() : g.mid.date;
+      return g.n + '일(' + md + ' ' + g.mid.time + ' 인상 안분) = ' + (g.amt*g.n).toLocaleString() + '원';
+    }
+    return g.n + '일 × ' + g.amt.toLocaleString() + '원 = ' + (g.amt*g.n).toLocaleString() + '원';
+  });
+}
+
 // calcTotalPay와 동일한 계산(일급×일수 + OT + 명절할증)이지만 표시용 문자열이 아닌 순수 숫자를 반환 (급여 정산 계산용)
 function calcTotalPayAmount(cg) {
   if(!cg.pay || !cg.startDate || !cg.endDate) return 0;
@@ -12964,7 +13161,7 @@ function calcTotalPayAmount(cg) {
     otHour = Math.floor(remainMin / 60);
   }
 
-  return (payPerDay * days) + (otHour * OT_PER_HOUR) + holidayPremiumSum(holidayPremiumBlocks(cg));
+  return payDaysAmount(cg, 0, days) + (otHour * OT_PER_HOUR) + holidayPremiumSum(holidayPremiumBlocks(cg)); // (26_12_09_01) 중간 인상 반영
 }
 
 // (26_10_23_01) calcTotalPayAmount와 같은 규칙으로 근무일수·OT시간만 반환 (지출내용 표시용)
@@ -13032,7 +13229,7 @@ function buildMergedFinalMemo(cg, ptName, hospital, isReplace, week, amount) {
 // 그래서 지금 근무기간 기준으로 다시 계산한 "총 급여 − 정규 지급(단기·주급)" 를 상한으로 둔다.
 // (선지급은 이력에 없어서 기록값이 더 작으면 기록값 유지 — 선지급 차감분 보존)
 function histFinalSettle(h) {
-  const v = { pay: h.pay, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
+  const v = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
   const cap = Math.max(0, calcTotalPayAmount(v) - calcPayDates(v).reduce(function(sum,p){ return sum + (p.amount||0); }, 0));
   if(typeof h.settleAmount !== 'number') return { settle: cap, isEstimate: true }; // 예전 이력: 추정치
   // 기록 당시의 명절할증분을 빼고 현재 명절기간 기준 할증분으로 다시 더함 (명절기간 수정·삭제 소급)
@@ -13044,7 +13241,7 @@ function calcHistFinalMergeInfo(h, dateStr) {
   if(!h || !h.endDate || !h.pay) return null;
   const rawEnd = parseLocalDate(h.endDate);
   if(!rawEnd || toLocalDateStr(hrPayCardDate(rawEnd)) !== dateStr) return null;
-  const v = { pay: h.pay, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
+  const v = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
   const weekEntry = calcPayDates(v).filter(function(p){ return p.week && p.date === dateStr; }).sort(function(a,b){ return b.week - a.week; })[0];
   if(!weekEntry) return null;
   if(dateStr >= HR_EXP_NEXTDAY_FROM && weekEntry.payDate !== h.endDate) return null; // (26_11_23_05) 라이브와 같은 규칙
@@ -13097,15 +13294,16 @@ function calcTotalPay(cg) {
 
   if(days <= 0 && otHour <= 0 && otMod <= 0) return '';
 
-  const dayPay = payPerDay * days;
+  const dayPay = payDaysAmount(cg, 0, days); // (26_12_09_01) 중간 인상 반영
   const otPay  = otHour * OT_PER_HOUR;
+  const _raiseLines = payDaysBreakdownLines(cg, days);
   const hpBlocks = holidayPremiumBlocks(cg);
   const hpPay  = holidayPremiumSum(hpBlocks);
   const total  = dayPay + otPay + hpPay;
 
   let result = '';
   if(days > 0) {
-    result = days + '일 × ' + payPerDay.toLocaleString() + '원 = ' + dayPay.toLocaleString() + '원';
+    result = _raiseLines ? _raiseLines.join('\n') : (days + '일 × ' + payPerDay.toLocaleString() + '원 = ' + dayPay.toLocaleString() + '원');
   }
   if(otHour > 0 || otMod > 0) {
     const otStr = otHour > 0
@@ -13117,7 +13315,7 @@ function calcTotalPay(cg) {
   if(hpPay > 0) {
     result += (result ? '\n' : '') + '🎉 명절할증 ' + hpBlocks.length + '일 (+' + hpPay.toLocaleString() + '원)';
   }
-  if((otHour > 0 || hpPay > 0) && days > 0) {
+  if((otHour > 0 || hpPay > 0 || _raiseLines) && days > 0) {
     result += '\n합계: ' + total.toLocaleString() + '원';
   }
   return result;
@@ -14069,7 +14267,7 @@ function showCalDetail(dateStr, collectOnly) {
         : '';
       const bankHtml = bankStr ? '<div style="font-size:11px;color:var(--gray);margin-top:3px">🏦 ' + bankStr + '</div>' : '';
       // (26_09_30_07) 명절할증은 별도 카드로 분리
-      const vcgHf = { pay: h.pay, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
+      const vcgHf = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
       const hfHist = holidayFinalPartPremium(vcgHf);
       const hSp = calHpSplit(settleAmount, hfHist.amount);
       // (26_11_02_03) 퇴실일 = 이력 주급일이면 OT·자투리는 아래 "이력에서 복구된 N주차 주급" 카드에 합침 (명절할증 카드만 따로)
@@ -14154,7 +14352,7 @@ function showCalDetail(dateStr, collectOnly) {
       // 세부 일정만 나중에 바뀐 경우)이면 이 이력은 낡은 스냅샷일 뿐이라 복구 대상에서 제외.
       var stillLiveSamePatient = !!cg.patientId && String(cg.patientId) === String(h.patientId) && cg.workStatus !== '종료';
       if(stillLiveSamePatient) return;
-      var virtualCg = { pay: h.pay, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
+      var virtualCg = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
       calcPayDates(virtualCg).forEach(function(vp) {
         if(vp.date !== dateStr) return;
         // (26_10_07_01) 라이브 계산으로 같은 근무건(같은 시작일)·같은 지급일·같은 주차 카드가 이미
@@ -14845,7 +15043,7 @@ function calcPayDates(cg) {
     results.push({
       date: toLocalDateStr(adjusted), label: '단기 급여',
       isReserve: wasAdjusted, endDate: toLocalDateStr(payDate),
-      amount: shortTotal || (payPerDay * totalDays), // 정산액과 일치시켜 최종정산 이중계산 방지
+      amount: shortTotal || payDaysAmount(cg, 0, totalDays), // 정산액과 일치시켜 최종정산 이중계산 방지
       holidayPremium: holidayPremiumSum(hpShort), holidayDays: hpShort.length, holidayBlocks: hpShort
     });
   } else {
@@ -14868,7 +15066,7 @@ function calcPayDates(cg) {
       const hpWeek = payPerDay ? holidayPremiumBlocks(cg, (week-1)*7, week*7) : []; // 일급 미입력이면 할증도 없음 (총액 계산과 동일)
       const hpWeekAmt = holidayPremiumSum(hpWeek);
       results.push({ date: adjustedStr, payDate: dateStr, label: `${week}주차 주급`, isReserve: wasAdjusted, week,
-        amount: payPerDay * 7 + hpWeekAmt, // 간병비(일급) × 7일치 + 명절할증
+        amount: payDaysAmount(cg, (week-1)*7, week*7) + hpWeekAmt, // 간병비(일급) × 7일치 + 명절할증 (26_12_09_01 중간 인상 반영)
         holidayPremium: hpWeekAmt, holidayDays: hpWeek.length, holidayBlocks: hpWeek
       });
       cur.setDate(cur.getDate() + 7);
@@ -15005,7 +15203,7 @@ function buildExpenseMemoFromHistory(cg, h, payEntry) {
     { const _wo = calcWorkDaysOt(h); if(_wo.otHour > 0) reasonLabel += ', OT ' + _wo.otHour + '시간 포함'; } // (26_11_02_03) 단기 급여에 OT 포함 표시
   } else if(/^최종/.test(payEntry.label || '')) {
     // 최종 정산(이력복구): 이력에 남은 기간으로 마지막 완료 주차를 다시 계산
-    const virtualCg = { pay: h.pay, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
+    const virtualCg = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, endDate: h.endDate, startTime: h.startTime, endTime: h.endTime };
     const allDates = calcPayDates(virtualCg).filter(d=>d.week);
     const lastWeekEntry = allDates.sort((a,b)=>b.week-a.week)[0];
     rangeStart     = lastWeekEntry ? (lastWeekEntry.payDate||lastWeekEntry.date) : h.startDate;
@@ -15108,7 +15306,7 @@ function hpCollectWorks() {
         patientId: livePtId,
         ptName: pt ? (pt.name||'') : (hRef ? (hRef.patientName||'') : ''),
         hospital: pt ? (pt.hospital||'') : (hRef ? (hRef.hospital||'') : ''),
-        pay: cg.pay, startDate: cg.startDate, startTime: cg.startTime||'', endDate: cg.endDate||'', endTime: cg.endTime||'' });
+        pay: cg.pay, payChanges: cg.payChanges, payChangesStart: cg.payChangesStart, startDate: cg.startDate, startTime: cg.startTime||'', endDate: cg.endDate||'', endTime: cg.endTime||'' });
       seen.add(livePtId + '|' + cg.startDate);
     }
     (cg.assignHistory||[]).forEach(h => {
@@ -15120,10 +15318,10 @@ function hpCollectWorks() {
       // 같은 환자와 아직 매칭이 이어지는 중이면 이 이력은 낡은 스냅샷 (캘린더 이력복구와 같은 기준)
       const stillLiveSamePatient = !!cg.patientId && String(cg.patientId) === String(h.patientId) && cg.workStatus !== '종료';
       if(stillLiveSamePatient) return;
-      const w = { pay: h.pay, startDate: h.startDate, startTime: h.startTime||'', endDate: h.endDate||'', endTime: h.endTime||'' };
+      const w = { pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, startTime: h.startTime||'', endDate: h.endDate||'', endTime: h.endTime||'' };
       out.push({ cg, live: false, calcObj: w,
         patientId: String(h.patientId), ptName: h.patientName||'', hospital: h.hospital||'',
-        pay: h.pay, startDate: h.startDate, startTime: h.startTime||'', endDate: h.endDate||'', endTime: h.endTime||'' });
+        pay: h.pay, payChanges: h.payChanges, startDate: h.startDate, startTime: h.startTime||'', endDate: h.endDate||'', endTime: h.endTime||'' });
     });
   });
   return out;
