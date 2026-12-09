@@ -2622,7 +2622,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_09_02';
+const APP_BUILD = '26_12_09_03';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -4322,6 +4322,7 @@ function ptRowHTML(p) {
         ${(ptDisplayTab(p)==='모집중' && !p.reservedCgId && !p.pendingReplacement && !caregivers.some(c=>String(c.patientId)===String(p.id)))?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openReserveCg('${p.id}')">📅 간병인 예약</button>`:''}
         ${(p.status==='매칭완료' && !p.reservedCgId)?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openExtendPatient('${p.id}')">📅 연장</button>`:''}
         ${(p.status==='매칭완료' && !p.recruitInfo && !p.reservedCgId)?`<button class="btn btn-sm" style="border-color:var(--green);color:var(--green)" onclick="openDirectSwap('${p.id}')">🔀 맞교체</button><button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="openGapSwap('${p.id}')">⏱️ 교체(시차)</button>`:''}
+        ${(p.pay && p.status!=='종료')?`<button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="openPayChangeModal('${p.id}','','card')">📈 일급 변경${getPtPayChanges(p).length?' <span style="font-size:10px">('+getPtPayChanges(p).length+')</span>':''}</button>`:''}
         <button class="btn btn-sm" onclick="doCopy(stripExtraPosts(patients.find(x=>String(x.id)==='${p.id}')?._editedPost) || buildPost(patients.find(x=>String(x.id)==='${p.id}')))">
           <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>복사
         </button>
@@ -7159,10 +7160,10 @@ function _payChangeTargetCgs(ptId, cgId) {
   return caregivers.filter(c => String(c.patientId||'') === String(ptId) && c.workStatus !== '종료' && c.startDate);
 }
 let _payChgCtx = null;
-function openPayChangeModal(ptId, cgId) {
+function openPayChangeModal(ptId, cgId, from) {
   const pt = ptId ? patients.find(x => String(x.id) === String(ptId)) : null;
   const cgs = _payChangeTargetCgs(ptId, cgId);
-  _payChgCtx = { ptId: pt ? String(pt.id) : '', cgIds: cgs.map(c => String(c.id)), fromCg: cgId || '' };
+  _payChgCtx = { ptId: pt ? String(pt.id) : '', cgIds: cgs.map(c => String(c.id)), fromCg: cgId || '', fromCard: from === 'card' }; // (26_12_09_03) 환자관리 카드에서도 열기
   const defTime = (cgs[0] && cgs[0].startTime) || (pt && pt.startTime) || '08:00';
   const ptNow = pt && pt.pay ? Number(ptPayNow(pt)) : 0;
   const cgNow = cgs[0] ? currentPayRate(cgs[0]) : 0;
@@ -7269,7 +7270,7 @@ function savePayChange() {
   }
   save();
   const mo = document.getElementById('paychg-mo'); if(mo) mo.remove();
-  if(ctx.fromCg) openCgDetail(ctx.fromCg); else if(pt) openPatient(pt.id);
+  if(ctx.fromCg) openCgDetail(ctx.fromCg); else if(ctx.fromCard) { if(typeof renderPatients === 'function') renderPatients(); } else if(pt) openPatient(pt.id);
   refreshCalendarIfOpen();
   toast(`✅ ${date.slice(5).replace('-','/')} ${time}부터 ${msgs.join(' · ')} 적용`);
 }
