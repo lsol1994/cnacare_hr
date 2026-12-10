@@ -2622,7 +2622,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_09_03';
+const APP_BUILD = '26_12_10_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -10382,6 +10382,7 @@ const MANUAL_SECTIONS = [
 <li><b>예상매출액</b> — 지급금액 + 간병일수 × 5,000원입니다. 명절할증·선지급은 간병일수 0으로 지급금액 그대로, 현장 취소는 간병일수 1일(15,000원 → 예상매출 20,000원)입니다.</li>
 <li><b>전체 등록</b> — "💰 급여 지급" 위의 "📤 이 날짜 미등록 N건 지출결의서 전체 등록"으로 그날 남은 건을 한 번에 등록합니다. 은행을 골라야 하거나 정보가 부족한 건은 빠지니 카드에서 따로 등록하세요.</li>
 <li><b>중복 방지</b> — 등록된 카드는 "✅ 지출결의서 등록됨 · 상태"로 바뀌고 다시 등록되지 않습니다. 등록 후 수정은 재무관리 지출결의서에서 합니다.</li>
+<li><b>내용으로 자동 연결</b> — 대시보드에서 등록하지 않았거나(재무관리에서 직접 등록) 간병인 병합·재배정으로 카드 키가 바뀌어도, 재무관리에 간병인·환자·기간(또는 금액)이 같은 지출결의서가 있으면 그 건으로 연결해 "✅ 지출결의서 확인됨(내용 일치)"으로 보이고, 지급완료면 미지급으로 잡지 않습니다. 재무의 지급일자가 계산된 실제 지급일과 다르면 카드에 "💳 실제 지급일(재무)"로 함께 표시됩니다.</li>
 </ul>
 <div class="manual-note"><b>참고</b> 제목에 환자명이 있어야 재무관리에서 입금대조가 됩니다. 확인창에 "환자명을 찾지 못했어요" 경고가 뜨면 제목을 직접 고쳐 주세요.</div>` },
   { id: 'new-patient', label: '환자 등록', body: `<p class="manual-p">새로운 간병 요청이 들어오면 이 화면에서 환자 정보를 입력합니다. 입력한 내용은 오른쪽 미리보기에 실시간 구인공고 문구로 자동 변환되며, 저장과 동시에 연동된 Google Sheets로도 전송됩니다.</p>
@@ -12598,6 +12599,9 @@ let _hrExpRegLoading = null;
 let _hrExpFinDb = null;
 let _hrExpModalPayload = null;
 let _hrExpLastId = 0;         // 마지막으로 만든 지출결의서 id (같은 ms 중복 방지)
+let _hrExpDirect = [];        // (26_12_10_01) 재무에서 직접 등록한(hrKey 없는) 간병비 지출결의서
+let _hrExpInfo = {};          // (26_12_10_01) hrKey → 카드 내용(간병인·환자·금액·지출내용) — 내용 기준 매칭용
+const HR_EXP_DIRECT_DAYS = 120;
 
 // 재무관리 지출결의서와 같은 표준 은행 목록 (금융결제원 코드)
 const HR_EXP_BANKS = [
@@ -12754,6 +12758,11 @@ function hrExpKeyCore(k) {
   return i > 0 ? hrCgIdAlias(k.slice(0, i)) + k.slice(i) : k;
 }
 function hrExpRegFor(k, amount) {
+  var r = hrExpRegForKey(k, amount);
+  if(r) return r;
+  return hrExpContentMatch(k, amount); // (26_12_10_01) 키로 못 찾으면 내용으로
+}
+function hrExpRegForKey(k, amount) {
   k = String(k || '');
   if(_hrExpReg[k]) return _hrExpReg[k];
   // (26_11_23_06) 11/21~ 주말·공휴일 카드: 다음 영업일 날짜 키로 이미 등록된 건도 같은 건 (금액이 다르면 다른 건)
@@ -12773,6 +12782,83 @@ function hrExpRegFor(k, amount) {
   var cross = hrExpFinalCrossReg(k, amount);
   if(cross && (!best || cross.status === '지급완료')) return cross;
   return best;
+}
+// ── (26_12_10_01) 지출결의서 내용 기준 매칭 ──
+// 키(hrKey)가 달라도(간병인 병합·재배정 이력 카드·주말 조정 날짜·재무에서 직접 등록) 같은 지급건이면 연결.
+// 같은 건 판정: 수취인(간병인 한국어 이름) 같음 + 환자 이름 같음 + 종류(기본/명절할증/선지급/도착후취소) 같음 +
+//   ① 양쪽 지출내용에 기간(M/D ~ M/D)이 있으면 시작·끝 날짜가 같고 지급일자가 카드 날짜 -10일~+40일 안 (금액은 재무에서 고쳤을 수 있어 안 봄)
+//   ② 기간이 한쪽에라도 없으면 금액이 같고 지급일자가 카드 날짜 -3일~+14일 안, 주차가 적힌 건은 주차도 같아야 함
+// 여러 건이면 지급완료 우선, 그다음 지급일자가 카드 날짜에 가까운 건. 화면 판정용 계산이라 데이터는 바꾸지 않음.
+function hrExpNameKey(s) { return String(extractKoreanName(s || '')).replace(/\s+/g, ''); }
+function hrExpPeriod(desc) {
+  var m = /(\d{1,2})\/(\d{1,2})(?:\s+\d{1,2}:\d{2})?\s*~\s*(\d{1,2})\/(\d{1,2})/.exec(String(desc || ''));
+  return m ? (Number(m[1]) + '/' + Number(m[2]) + '~' + Number(m[3]) + '/' + Number(m[4])) : '';
+}
+function hrExpDocKind(title) {
+  title = String(title || '');
+  if(/^\[명절/.test(title)) return 'holiday';
+  if(/_선지급/.test(title)) return 'advance';
+  if(/_도착후취소/.test(title)) return 'onsite';
+  return 'pay';
+}
+function hrExpWeekNo(s) { var m = /(\d+)주차 주급/.exec(String(s || '')); return m ? m[1] : ''; }
+function hrExpDocPt(r) {
+  var m = /환자\s*:\s*([^)]+)\)/.exec(r.title || '');
+  if(m) return m[1].trim();
+  var d = String(r.desc || ''), i = d.indexOf('_');
+  return i > 0 ? d.slice(0, i).trim() : '';
+}
+function hrExpDayDiff(a, b) { var da = parseLocalDate(a), db = parseLocalDate(b); return (da && db) ? Math.round((da - db) / 86400000) : NaN; }
+// 카드 내용 — 렌더된 카드(_hrExpInfo) → 미지급·보류 기록 순으로 찾음
+function hrExpInfoOf(k, amount) {
+  k = String(k || '');
+  if(_hrExpInfo[k]) return _hrExpInfo[k];
+  var lists = hrUnpaidArr(typeof cfg !== 'undefined' && cfg ? cfg.unpaidPayments : null).concat(hrUnpaidArr(typeof cfg !== 'undefined' && cfg ? cfg.heldPayments : null));
+  var u = lists.find(function(x){ return x && (x.key === k || hrPayKeyIs(x.key, k)); });
+  if(!u) return null;
+  var pk = hrExpParseKey(k);
+  return { cgName: u.cgName || '', ptName: String(u.ptStr || '').replace(/[()]/g, '').trim(), amount: Number(u.amount) || Number(amount) || 0,
+    date: u.origDate || (pk ? pk.date : ''), label: u.label || (pk ? pk.label : ''), kind: /명절/.test(u.label || '') ? 'holiday' : (/선지급/.test(u.label || '') ? 'advance' : (/현장취소/.test(u.label || '') ? 'onsite' : 'pay')), desc: '' };
+}
+function hrExpContentMatch(k, amount) {
+  var info = hrExpInfoOf(k, amount);
+  if(!info || !info.cgName || !info.ptName || !info.date) return null;
+  var cgN = hrExpNameKey(info.cgName), ptN = String(info.ptName).replace(/\s+/g, '');
+  if(!cgN || !ptN) return null;
+  var kind = info.kind || 'pay', per = hrExpPeriod(info.desc), amt = Math.round(Number(amount) || Number(info.amount) || 0);
+  var wk = hrExpWeekNo(info.label);
+  var pool = Object.keys(_hrExpReg).map(function(kk){ return _hrExpReg[kk]; }).concat(_hrExpDirect || []);
+  var best = null, bestGap = 1e9;
+  pool.forEach(function(r) {
+    if(!r || r.status === '반려') return;
+    if(hrExpNameKey(r.payee) !== cgN) return;
+    if(String(hrExpDocPt(r)).replace(/\s+/g, '') !== ptN) return;
+    if(hrExpDocKind(r.title) !== kind) return;
+    var gap = hrExpDayDiff(r.payDate, info.date); if(isNaN(gap)) return;
+    var rPer = hrExpPeriod(r.desc);
+    if(per && rPer) {
+      if(per !== rPer) return;
+      if(gap < -10 || gap > 40) return;
+    } else {
+      var ra = Math.round(Number(r.amount) || 0);
+      if(!(amt > 0 && ra === amt)) return;
+      if(gap < -3 || gap > 14) return;
+      var rwk = hrExpWeekNo(r.title) || hrExpWeekNo(r.hrKey);
+      if(wk && rwk && wk !== rwk) return;
+    }
+    var ag = Math.abs(gap);
+    var better = !best || (r.status === '지급완료' && best.status !== '지급완료') || ((r.status === '지급완료') === (best.status === '지급완료') && ag < bestGap);
+    if(better) { best = r; bestGap = ag; }
+  });
+  if(!best) return null;
+  var o = {}; Object.keys(best).forEach(function(x){ o[x] = best[x]; }); o.byContent = true;
+  return o;
+}
+// 아직 실제 지급일 전인지 — 재무 지급일자를 미룬 건도 그 날짜 전까진 미지급 아님
+function hrUnpaidNotDueYetFor(cardDate, k, amount) {
+  var r = k ? hrExpRegFor(k, amount) : null;
+  if(r && r.status !== '지급완료' && /^\d{4}-\d{2}-\d{2}$/.test(r.payDate || '')) return r.payDate >= todayStr();
+  return hrUnpaidNotDueYet(cardDate);
 }
 // hrKey 분해 — 일반: "cgId|지급일|라벨", 이력: "H|cgId|지급일|라벨|근무시작일" (키 형식 자체는 그대로 유지)
 function hrExpParseKey(k) {
@@ -12831,10 +12917,15 @@ function hrExpRegPaid(k, amount) { var r = hrExpRegFor(k, amount); return !!(r &
 function hrExpBtnHtml(payload) {
   if(!payload) return '';
   _hrExpSink[payload.hrKey] = payload;
+  _hrExpInfo[payload.hrKey] = { cgName: payload.cgName, ptName: payload.ptName, amount: payload.amount, date: payload.date, desc: payload.desc, kind: payload.kind, label: payload.label };
   var k = encodeURIComponent(payload.hrKey);
   var reg = hrExpRegFor(payload.hrKey, payload.amount);
   if(reg) {
-    return '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:var(--green);border-color:var(--green)" onclick="hrExpShowRegistered(\'' + k + '\')">✅ 지출결의서 등록됨' + (reg.status ? ' · ' + reg.status : '') + '</button>';
+    // (26_12_10_01) 재무 지출결의서 지급일자가 규칙 계산값과 다르면(지급일 변경) 재무 날짜를 실제 지급일로 표시
+    var calc = hrExpFinPayDate(payload.date, payload.rawDate), finD = reg.payDate ? parseLocalDate(reg.payDate) : null;
+    var pdNote = (finD && reg.payDate !== calc)
+      ? '<div style="font-size:11px;font-weight:700;color:#B45309;margin-top:2px">💳 실제 지급일(재무): ' + (finD.getMonth()+1) + '/' + finD.getDate() + '(' + '일월화수목금토'[finD.getDay()] + ') — 위 계산값과 다름</div>' : '';
+    return pdNote + '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:var(--green);border-color:var(--green)" onclick="hrExpShowRegistered(\'' + k + '\')">✅ 지출결의서 ' + (reg.byContent ? '확인됨(내용 일치)' : '등록됨') + (reg.status ? ' · ' + reg.status : '') + '</button>';
   }
   // (26_11_02_04) 보류 중인 건은 지출결의서 등록 막음 — 보류 해제해야 등록 버튼이 다시 살아남
   if(findHeldPay(payload.hrKey)) {
@@ -12848,6 +12939,7 @@ function hrExpHeldBlocked() {
 function hrExpShowRegistered(k) {
   var key = decodeURIComponent(k);
   var reg = hrExpRegFor(key, _hrExpSink[key] && _hrExpSink[key].amount);
+  if(reg && reg.byContent) { toast('재무관리에 같은 내용의 지출결의서가 있어요: ' + (reg.title || '') + ' · ' + (reg.payee || '') + ' · ' + Number(reg.amount||0).toLocaleString() + '원 · 지급일자 ' + (reg.payDate || '') + (reg.status ? ' (' + reg.status + ')' : '')); return; }
   toast('이미 재무관리에 등록된 건이에요' + (reg && reg.status ? ' (' + reg.status + ')' : '') + ' — 수정은 재무관리 지출결의서에서 해주세요');
 }
 
@@ -12881,9 +12973,21 @@ function hrExpRefreshRegistered(force) {
       var fdb = await hrExpFinDb();
       var snap = await fdb.collection(HR_EXP_COL).where('src', '==', 'hr').get();
       var next = {};
-      snap.forEach(function(d) { var x = d.data(); if(x && x.hrKey) next[x.hrKey] = { id: x.id, status: x.status || '', amount: Number(x.amount) || 0, cgId: String(x.hrCgId || ''), payee: x.payee || '' }; });
-      var changed = JSON.stringify(next) !== JSON.stringify(_hrExpReg);
+      snap.forEach(function(d) { var x = d.data(); if(x && x.hrKey) next[x.hrKey] = { id: x.id, status: x.status || '', amount: Number(x.amount) || 0, cgId: String(x.hrCgId || ''), payee: x.payee || '', payDate: x.payDate || '', title: x.title || '', desc: x.desc || '', hrKey: x.hrKey }; });
+      // (26_12_10_01) 재무에서 직접 등록한 간병비 지출결의서(hrKey 없음)도 읽어 내용(환자·간병인·기간/금액)으로 연결
+      var direct = [];
+      try {
+        var cut = hrUnpaidAddDays(todayStr(), -HR_EXP_DIRECT_DAYS);
+        var snap2 = await fdb.collection(HR_EXP_COL).where('payDate', '>=', cut).get();
+        snap2.forEach(function(d) {
+          var x = d.data(); if(!x || x.hrKey) return;
+          if(x.acct !== HR_EXP_ACCT && !/간병비/.test(x.title || '')) return;
+          direct.push({ id: x.id, status: x.status || '', amount: Number(x.amount) || 0, cgId: '', payee: x.payee || '', payDate: x.payDate || '', title: x.title || '', desc: x.desc || '', hrKey: '' });
+        });
+      } catch(e3) { console.warn('재무 직접 등록 지출결의서 읽기 실패:', e3); direct = _hrExpDirect; }
+      var changed = JSON.stringify(next) !== JSON.stringify(_hrExpReg) || JSON.stringify(direct) !== JSON.stringify(_hrExpDirect);
       _hrExpReg = next;
+      _hrExpDirect = direct;
       _hrExpRegLoadedAt = Date.now();
       // (26_11_02_01) 재무 목록을 정상으로 읽었을 때만 미지급 자동 체크·해제 (읽기 실패 시엔 손대지 않음)
       var autoChanged = false;
@@ -13646,7 +13750,7 @@ function hrUnpaidAutoSync() {
   var notDue = [];
   kept = kept.filter(function(u){
     if(!u.auto || !u.origDate) return true;
-    if(hrUnpaidNotDueYet(u.origDate)) { notDue.push(u); return false; } // (26_11_18_01) 실제 지급일 전에 자동 체크된 건 정리
+    if(hrUnpaidNotDueYetFor(u.origDate, keyOf(u), u.amount)) { notDue.push(u); return false; } // (26_11_18_01) 실제 지급일 전에 자동 체크된 건 정리
     if(sinkFor(u.origDate)[keyOf(u)]) return true;
     ghosts.push(u); return false;
   });
@@ -13672,6 +13776,7 @@ function hrUnpaidAutoSync() {
       var p = sink[k];
       if(!p || p.date !== d) return;
       if(!(Number(p.amount) > 0)) return;            // 차감 등으로 0원인 건은 지급할 게 없음
+      if(hrUnpaidNotDueYetFor(d, k, p.amount)) return; // (26_12_10_01) 재무 지급일자를 뒤로 미룬 건은 그 날짜 전엔 미지급 아님
       if(p.hrSettled) return;                         // (26_11_02_02) HR에서 '정산 완료 처리'한 이력 카드는 이미 지급된 건
       var lk = hrPayLegacyKey(k); // (26_11_23_06) 옛 키(다음 영업일 날짜)로 체크·보류된 건도 같은 건
       if(have[k] || skip[k] || (lk && (have[lk] || skip[lk])) || isPaid(k, p.amount)) return;
@@ -13821,7 +13926,7 @@ function unpaidToggleHtmlBase(cgId, date, label, amount, opt) {
   var u = oKey ? ((cfg.unpaidPayments || []).find(function(x){ return hrPayKeyIs(x.key, oKey); }) || null) : findUnpaidPay(cgId, date, label);
   // (26_11_17_01) 자동 미지급인데 지출결의서는 지급완료(라이브↔이력 키 달라도 같은 건)면 배지 안 띄움 — 다음 동기화 때 자동 해제됨
   if(u && u.auto && hrExpRegPaid(u.key || payUnpaidKey(cgId, date, label), u.amount)) u = null;
-  if(u && u.auto && hrUnpaidNotDueYet(u.origDate || date)) u = null; // (26_11_18_01) 실제 지급일 전이면 자동 배지 안 띄움
+  if(u && u.auto && hrUnpaidNotDueYetFor(u.origDate || date, u.key || payUnpaidKey(cgId, date, label), u.amount)) u = null; // (26_11_18_01) 실제 지급일 전이면 자동 배지 안 띄움
   if(u) {
     return '<span title="등록일: ' + u.markedAt + (u.auto ? ' (지출결의서 미지급완료로 자동 체크)' : '') + '" style="font-size:10px;font-weight:700;color:#fff;background:var(--red);padding:2px 7px;border-radius:10px;cursor:pointer;white-space:nowrap;flex-shrink:0" onclick="releasePayUnpaid(\'' + u.id + '\')">⚠️ 미지급' + (u.auto ? '(자동)' : '') + '</span>';
   }
@@ -14598,7 +14703,7 @@ function showCalDetail(dateStr, collectOnly) {
     var hrOrigSinks = {}; // 원래 지급일별 등록 데이터 (같은 날짜는 한 번만 계산)
     (cfg.unpaidPayments || []).forEach(function(u) {
       if(u.origDate === dateStr) return;
-      if(u.auto && hrUnpaidNotDueYet(u.origDate)) return; // (26_11_18_01) 실제 지급일 전 자동 미지급은 알림 안 띄움
+      if(u.auto && hrUnpaidNotDueYetFor(u.origDate, u.key || payUnpaidKey(u.cgId, u.origDate, u.label), u.amount)) return; // (26_11_18_01) 실제 지급일 전 자동 미지급은 알림 안 띄움
       if(u.auto && hrExpRegPaid(u.key || payUnpaidKey(u.cgId, u.origDate, u.label), u.amount)) return; // (26_11_17_01) 지급완료 건은 자동 해제 대기 — 알림 안 띄움
       var bankHtml = u.bankStr ? '<div style="font-size:11px;color:var(--gray);margin-top:3px">🏦 ' + u.bankStr + '</div>' : '';
       // (26_10_12_01) 원래 지급일 카드와 같은 키로 등록 → 원래 날짜에서 등록했으면 '등록됨'으로 보임
