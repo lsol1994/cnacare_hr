@@ -2622,7 +2622,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_10_01';
+const APP_BUILD = '26_12_11_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -13488,6 +13488,46 @@ function buildMergedFinalMemo(cg, ptName, hospital, isReplace, week, amount) {
   return `${ptName||''}_${hospital||''} 간병인(${cg.name||''}) 간병비 지급\n${fmtMD(toLocalDateStr(wkStart), cg.startTime)} ~ ${fmtMD(cg.endDate, cg.endTime)} 총 ${days}일 ${Number(amount||0).toLocaleString()}원(${reason})`;
 }
 
+// (26_12_11_01) 끝난 근무건의 라이브 마감일시가 같은 근무건 이력보다 늦게 남아 있으면 이력이 정답.
+// 중도 종료(예: 9/22 09:20)로 이력에 마감이 기록된 뒤, 동기화·자동종료 경로로 라이브 마감이 환자 종료일(9/23 11:00)로
+// 다시 덮어써지면, 라이브 계산(9/18~9/23)과 이력 복구(9/18~9/22)가 마감일이 달라 둘 다 지급건을 만들었음(고려화/심윤택 이중 정산).
+// 이 경우 라이브 쪽 지급건은 만들지 않고 이력 기준 지급건만 쓴다.
+function hrLiveEndSupersededHist(cg) {
+  if(!cg || cg.workStatus !== '종료' || !cg.startDate || !cg.endDate) return null;
+  var pid = String(cg.patientId || cg.earlyEndPatientId || '');
+  if(!pid) return null;
+  var liveStart = calcEndDt(cg.startDate, cg.startTime), liveEnd = calcEndDt(cg.endDate, cg.endTime);
+  if(!liveStart || !liveEnd) return null;
+  return (cg.assignHistory||[]).find(function(h) {
+    if(!h || String(h.patientId) !== pid || h.startDate !== cg.startDate || !h.endDate) return false;
+    if(h.status && h.status !== '종료') return false;
+    var hStart = calcEndDt(h.startDate, h.startTime), hEnd = calcEndDt(h.endDate, h.endTime);
+    if(!hStart || !hEnd || hEnd <= hStart) return false;
+    // 근무시간이 실제로 짧아진 경우만 (시작·마감 시각이 같이 밀린 것뿐이면 같은 근무로 보고 라이브 유지 — 예: 김영숙 13:30~13:30 / 14:00~14:00)
+    return hEnd < liveEnd && (hEnd - hStart) < (liveEnd - liveStart);
+  }) || null;
+}
+// (26_12_11_01) 삭제된 환자의 근무 이력인데, 같은 간병인의 다른 실제 근무와 기간이 겹치면 잘못 등록했다가 지운 건으로 본다.
+// 간병인은 두 환자를 동시에 볼 수 없으므로 지급건을 만들지 않음 (예: 허동일 — 8/14로 잘못 등록 후 삭제한 박종보 건이
+// 같은 기간 박장현 근무와 겹치는데도 "1주차 주급(이력에서 복구됨)" 875,000원이 8/21에 생겼음).
+// 겹치지 않는 삭제 환자 이력(실제 근무 후 환자만 지운 경우)은 기존대로 지급건을 보여준다.
+function hrIsDeletedPtOverlapHist(cg, h) {
+  if(!cg || !h || !h.patientId || !h.startDate || !h.endDate) return false;
+  if(patients.some(function(p){ return String(p.id) === String(h.patientId); })) return false;
+  var s = calcEndDt(h.startDate, h.startTime), e = calcEndDt(h.endDate, h.endTime);
+  if(!s || !e || e <= s) return false;
+  var periods = (cg.assignHistory||[]).filter(function(o) {
+    return o !== h && o.patientId && patients.some(function(p){ return String(p.id) === String(o.patientId); });
+  }).map(function(o){ return [o.startDate, o.startTime, o.endDate, o.endTime]; });
+  if(cg.startDate) periods.push([cg.startDate, cg.startTime, cg.endDate, cg.endTime]);
+  return periods.some(function(x) {
+    var os = calcEndDt(x[0], x[1]); if(!os) return false;
+    var oe = x[2] ? calcEndDt(x[2], x[3]) : null; // 마감일 없는 진행 중 근무는 끝없이 이어지는 것으로 봄
+    if(x[2] && (!oe || oe <= os)) return false;   // 0시간(시작 전 취소 등)은 실제 근무 아님
+    return os < e && (!oe || oe > s);
+  });
+}
+
 // (26_11_02_03) 이력(assignHistory) 기준 최종정산 금액 — 캘린더 "이력에서 복구된 최종 정산"용
 // 기록된 settleAmount는 근무시간 수정 때 총액 차이만 더해지는 방식이라, 6일 이하 단기(단기 급여에 OT까지 이미 포함)나
 // 마지막 주급에 이미 들어간 금액이 한 번 더 "최종 정산"으로 따로 뜰 수 있었음 (예: 5일 근무 퇴실 → 단기 급여 + OT 카드 따로).
@@ -14206,6 +14246,7 @@ function showCalDetail(dateStr, collectOnly) {
   var livePayKeysToday = {}; // (26_10_07_01) cgId|근무시작일|지급일|라벨 — 라이브 카드로 이미 표시된 지급건
   function livePayKey(cgId, startDate, date, label) { return String(cgId) + '|' + (startDate||'') + '|' + date + '|' + (label||''); }
   caregivers.filter(function(c){return !!c.startDate;}).forEach(function(cg) {
+    if(hrLiveEndSupersededHist(cg)) return; // (26_12_11_01) 라이브 마감이 이력보다 늦게 남은 끝난 근무 → 아래 이력 복구 카드로만 표시
     var bankStr = (cg.bankName||cg.bankAccount)
       ? ((cg.bankName||'') + ' ' + (cg.bankAccount||'') + (cg.bankHolder?' ('+cg.bankHolder+')':'')).trim()
       : '';
@@ -14406,6 +14447,7 @@ function showCalDetail(dateStr, collectOnly) {
     // 이미 막히므로, 여기선 현장취소 건만 제외한다.
     if(onsiteCgIdsToday[String(cg.id)]) return;
     if(!cg.pay) return;
+    if(hrLiveEndSupersededHist(cg)) return; // (26_12_11_01) 중도 종료 이중 정산 방지 — 이력 마감 기준으로만 정산
     var wasAdjusted = adjustedStr !== cg.endDate;
     var totalOwed  = calcTotalPayAmount(cg);
     var alreadyPaid = calcPayDates(cg).reduce(function(sum,p){ return sum + (p.amount||0); }, 0) + totalAdvance(cg);
@@ -14507,6 +14549,7 @@ function showCalDetail(dateStr, collectOnly) {
       // (예전엔 여기서 return 해서 지급 끝난 건이 대시보드에서 통째로 사라졌음)
       const isSettled = h.settled === true;
       if(!h.endDate) return;
+      if(hrIsDeletedPtOverlapHist(cg, h)) return; // (26_12_11_01) 잘못 등록 후 삭제한 환자 건
       const _hfs = histFinalSettle(h); // (26_11_02_03) 계산 로직은 histFinalSettle()로 이동 + 단기·주급에 이미 들어간 OT 이중 표시 방지
       let settleAmount = _hfs.settle;
       let isEstimate = _hfs.isEstimate;
@@ -14614,6 +14657,7 @@ function showCalDetail(dateStr, collectOnly) {
   caregivers.forEach(function(cg) {
     (cg.assignHistory||[]).forEach(function(h) {
       if(!h.startDate || !h.endDate) return;
+      if(hrIsDeletedPtOverlapHist(cg, h)) return; // (26_12_11_01) 잘못 등록 후 삭제한 환자 건 — 지급건 만들지 않음
       var liveCovers = cg.startDate === h.startDate && cg.endDate === h.endDate;
       if(liveCovers) return;
       // 위 블록과 동일한 이유로, 같은 환자와 아직 매칭이 이어지는 중(맞교체/마감일 수정 등으로
@@ -15030,7 +15074,7 @@ function checkAllRemind() {
   });
 
   // ② 급여 지급 알림
-  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')).forEach(cg=>{
+  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')&&!hrLiveEndSupersededHist(c)).forEach(cg=>{
     calcPayDates(cg).forEach(p=>{
       if(p.date !== today) return;
       const pt = patients.find(pt=>String(pt.id)===String(cg.patientId));
@@ -15072,7 +15116,7 @@ function checkAllRemind() {
       else if(diff===1) alertsHtml.push('■ <b>'+p.name+'</b> 내일 간병 마감 ('+p.endDate+')');
     }
   });
-  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')).forEach(cg=>{
+  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')&&!hrLiveEndSupersededHist(c)).forEach(cg=>{
     calcPayDates(cg).forEach(p=>{
       if(p.date !== today) return;
       const pt = patients.find(pt=>String(pt.id)===String(cg.patientId));
@@ -15570,11 +15614,14 @@ function hpCollectWorks() {
       }
       const pt = livePtId ? patients.find(p => String(p.id) === livePtId) : null;
       const hRef = livePtId ? (cg.assignHistory||[]).find(h => String(h.patientId) === livePtId && h.startDate === cg.startDate) : null;
-      out.push({ cg, live: true, calcObj: cg,
+      // (26_12_11_01) 끝난 근무의 라이브 마감이 이력보다 늦게 남아 있으면 이력 마감 기준으로 계산 (캘린더와 같은 기준)
+      const supH = hrLiveEndSupersededHist(cg);
+      const liveObj = supH ? Object.assign({}, cg, { endDate: supH.endDate, endTime: supH.endTime || '' }) : cg;
+      out.push({ cg, live: true, calcObj: liveObj,
         patientId: livePtId,
         ptName: pt ? (pt.name||'') : (hRef ? (hRef.patientName||'') : ''),
         hospital: pt ? (pt.hospital||'') : (hRef ? (hRef.hospital||'') : ''),
-        pay: cg.pay, payChanges: cg.payChanges, payChangesStart: cg.payChangesStart, startDate: cg.startDate, startTime: cg.startTime||'', endDate: cg.endDate||'', endTime: cg.endTime||'' });
+        pay: cg.pay, payChanges: cg.payChanges, payChangesStart: cg.payChangesStart, startDate: cg.startDate, startTime: cg.startTime||'', endDate: liveObj.endDate||'', endTime: liveObj.endTime||'' });
       seen.add(livePtId + '|' + cg.startDate);
     }
     (cg.assignHistory||[]).forEach(h => {
@@ -15582,6 +15629,7 @@ function hpCollectWorks() {
       const key = String(h.patientId) + '|' + h.startDate;
       if(seen.has(key)) return;
       if(liveStartNoPt && h.startDate === liveStartNoPt) return;
+      if(hrIsDeletedPtOverlapHist(cg, h)) return; // (26_12_11_01) 잘못 등록 후 삭제한 환자 건 제외
       seen.add(key);
       // 같은 환자와 아직 매칭이 이어지는 중이면 이 이력은 낡은 스냅샷 (캘린더 이력복구와 같은 기준)
       const stillLiveSamePatient = !!cg.patientId && String(cg.patientId) === String(h.patientId) && cg.workStatus !== '종료';
