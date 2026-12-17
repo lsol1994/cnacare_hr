@@ -2648,7 +2648,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_17_01';
+const APP_BUILD = '26_12_17_02';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -9369,6 +9369,11 @@ function saveReplacementInfo(ptId) {
     bankHolder: document.getElementById('rep-bankHolder').value.trim(),
     note: document.getElementById('rep-note').value.trim()
   };
+  // (26_12_17_02) 저장 시각(_ts) 갱신 필수 — 예전엔 빠져 있어서 맞교체 예약 때 찍힌 _ts와 같은 값으로 올라갔고,
+  // 다른 기기는 동기화 병합에서 '같은 시각이면 로컬 우선'으로 교체 간병인 정보가 없는 자기 사본을 유지한 뒤
+  // 다음 저장 때 그대로 서버에 다시 올려 교체 간병인 정보를 지워버렸음 → 교체 시각에 자동 인계가 안 됨
+  // (12/15 김희경 최진애 2번 등록했는데도 12/16 10:00 인계 안 됨).
+  markPtEdited(p.id);
   save();
 
   // 이미 인계 예정 시각이 지났으면(기존 간병인이 먼저 자동종료된 경우 포함) 기다리지 않고 즉시 인계 처리
@@ -9438,6 +9443,7 @@ function clearPendingReplacement(ptId) {
   if(!p) return;
   if(!confirm('예정된 교체 간병인 정보를 삭제할까요?')) return;
   delete p.pendingReplacement;
+  markPtEdited(p.id); // (26_12_17_02) 삭제도 저장 시각 갱신 — 안 하면 다른 기기 사본이 삭제 전 값으로 되살림
   save(); closeOverlay('replace-overlay'); openPatient(ptId);
   toast('삭제됐어요');
 }
