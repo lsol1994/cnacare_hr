@@ -2648,7 +2648,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_17_02';
+const APP_BUILD = '26_12_17_03';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -4440,6 +4440,7 @@ function toggleRecruited(id, val) {
   if(!p) return;
   p.recruited=val;
   if(val) p.status='매칭완료';
+  markPtEdited(p.id); // (26_12_17_03) 저장 시각 갱신 — 누락 시 다른 기기 사본이 이 변경을 덮어씀
   save(); updateSidebar();
 }
 
@@ -7130,6 +7131,7 @@ function saveAdvance(cgId) {
   if(!amount || amount <= 0) { toast('금액을 입력해주세요', true); return; }
   if(!cg.advances) cg.advances = [];
   cg.advances.push({ id: genId(), date, amount, memo: memoEl ? memoEl.value.trim() : '' });
+  markCgEdited(cg.id); // (26_12_17_03) 저장 시각 갱신 — 누락 시 다른 기기 사본이 이 변경을 덮어씀
   save();
   openCgDetail(cgId); // 목록 갱신을 위해 상세 다시 렌더
   refreshCalendarIfOpen();
@@ -7141,6 +7143,7 @@ function deleteAdvance(cgId, advId) {
   if(!cg || !cg.advances) return;
   if(!confirm('이 선지급 내역을 삭제할까요?')) return;
   cg.advances = cg.advances.filter(a=>String(a.id)!==String(advId));
+  markCgEdited(cg.id); // (26_12_17_03) 저장 시각 갱신 — 누락 시 다른 기기 사본이 이 변경을 덮어씀
   save();
   openCgDetail(cgId);
   refreshCalendarIfOpen();
@@ -15519,6 +15522,7 @@ function saveQuickMemo() {
   const pt = patients.find(p=>String(p.id)===String(ptId));
   if(!pt) return;
   pt.memo = document.getElementById('quick-memo-content').value.trim();
+  markPtEdited(pt.id); // (26_12_17_03) 저장 시각 갱신 — 누락 시 다른 기기 사본이 이 변경을 덮어씀
   save();
   toast(`✅ ${pt.name} 메모 저장됐어요`);
 }
@@ -15535,6 +15539,7 @@ function saveQuickMemoCg() {
   const cg = caregivers.find(c=>String(c.id)===String(cgId));
   if(!cg) return;
   cg.memo = document.getElementById('quick-memo-cg-content').value.trim();
+  markCgEdited(cg.id); // (26_12_17_03) 저장 시각 갱신 — 누락 시 다른 기기 사본이 이 변경을 덮어씀
   save();
   toast(`✅ ${cg.name} 메모 저장됐어요`);
 }
