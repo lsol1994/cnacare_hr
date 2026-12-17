@@ -2591,6 +2591,13 @@ function getDeletedHistKeys(cgId) {
     return new Set(Object.keys(raw[String(cgId)] || {}));
   } catch(e) { return new Set(); }
 }
+// (26_12_17_05) 키별 삭제 시각 {key: at} — 병합 때 "삭제 이후 새로 생긴 같은 키 이력"까지 지우지 않도록 시각 비교용
+function getDeletedHistKeyTimes(cgId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem('cnc_deletedHistKeys') || '{}');
+    return raw[String(cgId)] || {};
+  } catch(e) { return {}; }
+}
 function addDeletedHistKey(cgId, patientId, startDate) {
   try {
     const raw = JSON.parse(localStorage.getItem('cnc_deletedHistKeys') || '{}');
@@ -2648,7 +2655,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_17_04';
+const APP_BUILD = '26_12_17_05';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -3268,6 +3275,11 @@ function attachFirebaseListener() {
           if(localHistory.length || dcHistory.length) {
             const histKey = h => String(h.patientId) + '|' + (h.startDate||'');
             const deletedHistKeys = getDeletedHistKeys(dc.id);
+            const deletedHistAt   = getDeletedHistKeyTimes(dc.id);
+            // (26_12_17_05) 이 기기의 삭제기록은 "삭제 시각 이전에 생긴 이력"만 걸러냄 — histTombstones(isHistTombstoned)와 같은 기준.
+            // 예전엔 시각 비교 없이 키만 같으면 무조건 지워서, 몇 주 전에 지운 같은 키(환자+시작일)로 나중에 생긴
+            // 진짜 근무이력까지 이 기기에서 동기화할 때마다 사라졌음 (12/17 현향화→이상호 11-10, 최지혜→박인순 9-07)
+            const isLocalDeleted = h => deletedHistKeys.has(histKey(h)) && (Number(h._histTs)||0) < (Number(deletedHistAt[histKey(h)])||0);
             const seen = new Set();
             const combined = [];
             // (26_10_06_01) 같은 근무건(환자+시작일)이 양쪽에 다 있으면 예전엔 무조건 로컬 사본이 이겨서,
@@ -3280,9 +3292,8 @@ function attachFirebaseListener() {
               const k = histKey(h);
               if(seen.has(k)) return;
               seen.add(k);
-              if(deletedHistKeys.has(k)) return; // 사용자가 지운 항목 — 복원 안 함
-              // (26_10_01_01) 다른 기기에서 지운 항목 — 복원 안 함
-              const cands = [localByKey.get(k), dcByKey.get(k)].filter(x => x && !isHistTombstoned(x, mergedTombs));
+              // 사용자가 이 기기에서 지운 항목(삭제 이후 새로 생긴 같은 키 이력은 보존) / (26_10_01_01) 다른 기기에서 지운 항목 — 복원 안 함
+              const cands = [localByKey.get(k), dcByKey.get(k)].filter(x => x && !isLocalDeleted(x) && !isHistTombstoned(x, mergedTombs));
               if(!cands.length) return;
               combined.push(cands.length === 2 ? pickNewerHist(cands[0], cands[1]) : cands[0]);
             });
