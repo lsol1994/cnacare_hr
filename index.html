@@ -9677,13 +9677,13 @@ function processDaegeun() {
       const other = caregivers.find(c=>String(c.patientId)===String(pt.id) && c.workStatus!=='종료');
       if(other) { // 그 사이 다른 간병인이 매칭됨 → 대근 진행하지 않음
         dgFinish(pt, dg, '다른 간병인(' + other.name + ')이 매칭돼 있어 대근을 진행하지 않음');
-        res.warns.push(pt.name + ': 다른 간병인이 매칭돼 있어 대근을 건너뛰었어요');
+        res.warns.push(pt.name + ' 대근 취소 (다른 간병인 매칭됨)');
         res.changed = true; return;
       }
       const subPay = pt.pay ? String(Math.max(0, Number(ptPayNow(pt)) - 5000)) : '';
       let sub = dg.subCgId ? caregivers.find(c=>String(c.id)===String(dg.subCgId)) : null;
       if(sub && (sub.patientId || sub.nextAssign)) {
-        res.warns.push(pt.name + ': ' + sub.name + '님이 다른 환자에 배정돼 있어 새 기록으로 대근 등록했어요');
+        res.warns.push(pt.name + ' ' + sub.name + ' 배정 중 → 새 기록으로 대근');
         sub = null;
       }
       if(sub) {
@@ -9733,7 +9733,7 @@ function processDaegeun() {
           markCgEdited(sub.id); autoFillAttendance(String(sub.id));
         }
         dgFinish(pt, dg, '원 간병인 복귀 불가 — 대근 간병인 계속 근무');
-        res.warns.push(pt.name + ': ' + (dg.origCgName||'원 간병인') + '님이 다른 곳에 배정돼 있어 복귀 못 했어요. ' + (dg.subName||'대근 간병인') + '님이 계속 근무해요');
+        res.warns.push(pt.name + ' ' + (dg.origCgName||'원 간병인') + ' 복귀 불가 → ' + (dg.subName||'대근 간병인') + ' 계속 근무');
         res.changed = true; return;
       }
       if(subActive) dgCloseCg(sub, pt, dg.returnDate, dg.returnTime);
@@ -9748,8 +9748,8 @@ function processDaegeun() {
       res.changed = true;
     }
   });
-  if(res.msgs.length) { try { toast('🔁 ' + res.msgs.join(', ')); } catch(e) {} }
-  if(res.warns.length) { try { toast('⚠️ 대근: ' + res.warns.join(' / '), true); } catch(e) {} }
+  // 정상 시작·복귀는 알림 없이 처리 (대시보드 카드로 확인). 문제 있을 때만 짧게 알림
+  if(res.warns.length) { try { toast('⚠️ ' + res.warns.join(' / '), true); } catch(e) {} }
   return res;
 }
 
