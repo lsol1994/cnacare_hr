@@ -2648,7 +2648,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_15_01';
+const APP_BUILD = '26_12_17_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -9515,17 +9515,59 @@ function applyReassignCore(cg, pt, ov) {
   delete cg.earlyEndSnapshot;
   delete cg._snapshot;
 
+  // (26_12_17_01) 맞교체·교체(시차)·연장 후 예약교체로 걸어둔 환자에 '기존 간병인'을 재배정으로 투입한 경우 =
+  // 새 서비스가 아니라 교체(인계)다. 예전엔 아래 if(ri)가 환자 시작일을 교체일로 덮어쓰고 교체 이력도 안 남겼으며,
+  // 나가는 간병인은 근무중 그대로 남아 두 명이 동시에 연결됐음 → 직원이 중도종료로 정리하면서 교체가 아닌
+  // 중도종료+새 시작으로 기록됨 (12/16 김희경 김순애→최진애). 교체일 때는 환자 시작일을 유지하고,
+  // 나가는 간병인을 교체 시각으로 마감한 뒤 recruitHistory에 교체 기록을 남긴다(promotePendingReplacement와 동일).
+  const _isSwapRi = isReservationRecruit(ri);
+  if(_isSwapRi) {
+    const _swapEndDate = ri.startDate || cg.startDate || '';
+    const _swapEndTime = ri.startTime || cg.startTime || '';
+    const _outCg = caregivers.find(c=>String(c.patientId)===String(pt.id) && String(c.id)!==String(cg.id) && c.workStatus!=='종료');
+    let _prevName = pt.caregiverName || '';
+    if(_outCg) {
+      _prevName = _outCg.name || _prevName;
+      _outCg.endDate = _swapEndDate || _outCg.endDate || '';
+      _outCg.endTime = _swapEndTime || _outCg.endTime || '';
+      autoFillAttendanceUntilEnd(String(_outCg.id), _outCg.endDate);
+      _outCg.workStatus = '종료'; // 이력 저장 전에 최종 상태 확정 (learnings 참고)
+      saveToAssignHistory(_outCg);
+      _outCg.earlyEndPatientId = String(pt.id);
+      syncInsuranceForPatientChange(_outCg, _outCg.patientId, '', pt.name);
+      _outCg.patientId = '';
+      _outCg._returnedToPoolAt = _outCg.endDate;
+      markCgEdited(_outCg.id);
+    }
+    if(!_prevName) {
+      // 교체 시각이 지나 checkAutoEnd가 이미 기존 간병인을 마감·재모집 전환한 경우 → 이력에서 직전 간병인 찾기
+      const _last = getPatientCgHistory(pt.id).filter(w=>w.cg && String(w.cg.id)!==String(cg.id))
+        .sort((a,b)=>String(b.endDate||'').localeCompare(String(a.endDate||'')))[0];
+      if(_last) _prevName = _last.cg.name || '';
+    }
+    if(!pt.recruitHistory) pt.recruitHistory = [];
+    pt.recruitHistory.push({
+      endDate: _swapEndDate, recruitDate: _swapEndDate, recruitTime: _swapEndTime,
+      reason: ri.reason === '교체(시차)' ? '교체(시차)' : (ri.reason === '맞교체(예약)' ? '맞교체' : '연장 후 예약 교체'),
+      prevCg: _prevName, newCg: cg.name || '', remainDuration: ri.duration || '',
+      recordedAt: new Date().toLocaleDateString('ko-KR')
+    });
+    delete pt.pendingReplacement; // 예정 교체 간병인 정보는 이 재배정으로 대체됨 (나중에 중복 인계 방지)
+  }
+
   // 환자 매칭완료
   pt.status        = '매칭완료';
   pt.recruited     = true;
   pt.caregiverName = cg.name;
   delete pt.startCancelled; // (26_11_20_03) 다시 실제 매칭됐으므로 캘린더 숨김 해제 (저장 경로와 동일)
-  if(ri) {
+  if(ri && !_isSwapRi) {
     // 재모집 시작일~원래 합의된 마감일로 환자 일정도 함께 갱신 (duration도 재계산해서
     // 아래 "마감일 무효화" 이후 fallback 계산에 낡은 duration이 쓰이지 않게 함)
     pt.startDate = ri.startDate || pt.startDate;
     pt.startTime = ri.startTime || pt.startTime;
     if(ri.endDate) { pt.endDate = ri.endDate; recalcDuration(pt, ri.endDate); }
+  } else if(_isSwapRi && ri.endDate && !pt.endDate) {
+    pt.endDate = ri.endDate; recalcDuration(pt, ri.endDate); // 교체: 시작일은 그대로, 비어 있던 마감일만 채움
   }
   delete pt.recruitInfo;
   // 환자 쪽에도 예전 계획의 과거 마감일이 그대로 남아있으면 같이 무효화 (위와 동일한 이유 —
