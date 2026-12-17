@@ -2648,7 +2648,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_17_03';
+const APP_BUILD = '26_12_17_04';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -7973,6 +7973,18 @@ function getAssignPeriods(cg) {
       startTime: cg.startTime||'', endTime: cg.endTime||'', live: true
     });
     seen.add(cg.patientId+'|'+cg.startDate);
+  } else if(!cg.patientId && cg.earlyEndPatientId && cg.startDate &&
+            !(cg.assignHistory||[]).some(h => h && String(h.patientId)===String(cg.earlyEndPatientId) && h.startDate===cg.startDate)) {
+    // (26_12_17_04) 교체·중도종료로 patientId가 비고 earlyEndPatientId만 남은 근무건.
+    // assignHistory에 이 건이 빠져 있으면(동기화 유실 등) 예전엔 기간이 0건이 돼서, 환자 상세 담당 이력엔
+    // 나오는데 근무내역·배상보험 현황·간병일지에서는 통째로 빠졌음 (12/17 현향화→이상호 사례).
+    // getPatientCgHistory()·saveToAssignHistory()와 같은 기준(patientId || earlyEndPatientId)으로 맞춘다.
+    // 이력에 같은 (환자+시작일) 건이 이미 있으면 보충하지 않고 기존처럼 이력 건을 그대로 씀(동작 변화 없음).
+    periods.push({
+      patientId: String(cg.earlyEndPatientId), startDate: cg.startDate, endDate: cg.endDate||'',
+      startTime: cg.startTime||'', endTime: cg.endTime||'', live: true, earlyEnd: true
+    });
+    seen.add(cg.earlyEndPatientId+'|'+cg.startDate);
   }
   (cg.assignHistory||[]).forEach(h => {
     if(!h.patientId || !h.startDate) return;
