@@ -2778,7 +2778,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_18_03';
+const APP_BUILD = '26_12_18_04';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -4808,7 +4808,7 @@ function openPatient(id) {
     <div style="font-size:11px;color:var(--gray);margin:0 0 8px">대근 ${dgDaysText(dg)} · 복귀 시각에 원 간병인이 새 근무건으로 자동 복귀해요</div>
     <div style="display:flex;gap:6px;margin-bottom:8px">
       ${dg.phase==='active'
-        ? `<button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDaegeun('${p.id}')">🕐 복귀일 변경</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--blue);color:var(--blue)" onclick="daegeunReturnNow('${p.id}')">⏪ 지금 복귀</button>`
+        ? `<button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDaegeun('${p.id}')">🕐 복귀일 변경</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--blue);color:var(--blue)" onclick="daegeunReturnNow('${p.id}')">⏪ 지금 복귀</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--red);color:var(--red)" onclick="cancelDaegeun('${p.id}')">✕ 대근 취소</button>`
         : `<button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDaegeun('${p.id}')">🕐 대근 일정 변경</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--red);color:var(--red)" onclick="cancelDaegeun('${p.id}')">✕ 대근 취소</button>`}
     </div>`; })(getDaegeun(p)) : ''}
     ${p.status==='매칭완료' && p.recruitInfo ? `
@@ -9643,6 +9643,7 @@ function openDaegeun(ptId) {
       + '<div class="g2"><input type="date" id="dg-ret-date" value="' + esc(dg.returnDate) + '"><input type="time" id="dg-ret-time" value="' + esc(dg.returnTime) + '"></div></div>'
       + '<div style="display:flex;gap:8px;margin-top:1rem">'
       + '<button class="btn btn-teal" style="flex:1;justify-content:center" onclick="confirmDaegeunReturnChange(&quot;' + ptIdEsc + '&quot;)">변경 저장</button>'
+      + '<button class="btn" style="border-color:var(--red);color:var(--red)" onclick="cancelDaegeun(&quot;' + ptIdEsc + '&quot;)">✕ 대근 취소</button>'
       + '<button class="btn" onclick="closeOverlay(&quot;swap-overlay&quot;)">닫기</button></div>';
     document.getElementById('swap-overlay').classList.add('open');
     return;
@@ -9688,7 +9689,8 @@ function openDaegeun(ptId) {
     + '<div style="font-size:11px;color:var(--gray);margin-bottom:.875rem;line-height:1.6">· 대근 시작 시각에 ' + cg.name + '님 근무가 끝나고 그때까지 정산돼요.<br>· 대근 간병인 일급은 환자 일당에서 5,000원을 뺀 금액이에요.<br>· 복귀 시각에 ' + cg.name + '님이 자동으로 다시 근무중이 되고, 새 근무건(1일부터)으로 계산돼요.</div>'
     + '<div style="display:flex;gap:8px;margin-top:1rem">'
     + '<button class="btn btn-teal" style="flex:1;justify-content:center" onclick="confirmDaegeun(&quot;' + ptIdEsc + '&quot;)">' + (isEdit ? '변경 저장' : '대근 등록') + '</button>'
-    + '<button class="btn" onclick="closeOverlay(&quot;swap-overlay&quot;)">취소</button></div>';
+    + (isEdit ? '<button class="btn" style="border-color:var(--red);color:var(--red)" onclick="cancelDaegeun(&quot;' + ptIdEsc + '&quot;)">✕ 대근 취소</button>' : '')
+    + '<button class="btn" onclick="closeOverlay(&quot;swap-overlay&quot;)">닫기</button></div>';
   document.getElementById('swap-overlay').classList.add('open');
   if(isEdit) onDaegeunPreview(ptId);
 }
@@ -9835,7 +9837,8 @@ function cancelDaegeun(ptId) {
   const p = patients.find(x=>String(x.id)===String(ptId));
   const dg = getDaegeun(p);
   if(!p || !dg) return;
-  if(dg.phase !== 'reserved') { toast('이미 시작된 대근은 취소 대신 "지금 복귀"로 처리해주세요', true); return; }
+  if(dg.phase === 'active') { cancelActiveDaegeun(p, dg); return; } // (26_12_18_04) 이미 시작된 대근도 취소
+  if(dg.phase !== 'reserved') return;
   const cg = caregivers.find(c=>String(c.id)===String(dg.origCgId));
   if(!confirm('대근 예약을 취소할까요?\n' + (dg.origCgName||'') + '님이 원래 마감일(' + (p.endDate||'기간미정') + ' ' + (p.endTime||'') + ')까지 계속 근무하는 것으로 되돌아가요.\n작성된 대근보고도 함께 지워져요.')) return;
   if(cg && String(cg.patientId) === String(p.id) && cg.workStatus !== '종료') {
@@ -9853,9 +9856,144 @@ function cancelDaegeun(ptId) {
   delete p.daegeun;
   markPtEdited(p.id);
   save();
+  closeOverlay('swap-overlay');
   refreshCalendarIfOpen(); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
   openPatient(ptId);
   toast('✅ 대근 예약이 취소됐어요.');
+}
+
+// (26_12_18_04) 진행 중(이미 시작된) 대근 취소 = 대근이 없었던 것으로 되돌림
+//  - 원 간병인: 대근 시작 때 끊어서 정산했던 근무건을 다시 이어서 근무중으로 복원 (시작일 그대로, 마감 = 환자 마감)
+//  - 대근 간병인: 이 환자 근무건·자동 간병일지 삭제, 투입 전 상태로 되돌림 (새로 만든 기록은 지우지 않고 '예비'로 남김)
+//  - 환자 기간은 건드리지 않음. 대근보고·교체이력의 대근 기록도 지움
+//  - 정산완료로 확정된 근무건이 있으면 되돌리지 않고 "지금 복귀"로 안내
+function dgActiveCancelBlock(p, dg) {
+  const orig = caregivers.find(c=>String(c.id)===String(dg.origCgId));
+  if(!orig) return '원 간병인 기록을 찾을 수 없어요';
+  if(orig.patientId && String(orig.patientId) !== String(p.id)) return (orig.name||'원 간병인') + '님이 다른 환자에 배정돼 있어요';
+  if(orig.nextAssign) return (orig.name||'원 간병인') + '님에게 다른 환자 예약이 걸려 있어요';
+  const other = caregivers.find(c=>String(c.patientId)===String(p.id) && c.workStatus!=='종료' && String(c.id)!==String(dg.subCgId||'') && String(c.id)!==String(orig.id));
+  if(other) return '이 환자에 다른 간병인(' + other.name + ')이 매칭돼 있어요';
+  const oh = (orig.assignHistory||[]).find(h => String(h.patientId)===String(p.id) && h.startDate===(orig.startDate||''));
+  if(oh && oh.settled === true) return (orig.name||'원 간병인') + '님 근무건이 이미 정산완료로 확정돼 있어요';
+  const sub = dg.subCgId ? caregivers.find(c=>String(c.id)===String(dg.subCgId)) : null;
+  const sh = sub ? (sub.assignHistory||[]).find(h => String(h.patientId)===String(p.id) && h.startDate===dg.startDate) : null;
+  if(sh && sh.settled === true) return (dg.subName||'대근 간병인') + '님 근무건이 이미 정산완료로 확정돼 있어요';
+  return '';
+}
+function cancelActiveDaegeun(p, dg) {
+  const block = dgActiveCancelBlock(p, dg);
+  if(block) { toast('대근 취소 불가 — ' + block + '. "지금 복귀"로 처리해주세요', true); return; }
+  if(!confirm('진행 중인 대근을 취소할까요? (대근이 없었던 것으로 되돌려요)\n\n'
+    + '· ' + (dg.origCgName||'원 간병인') + '님: ' + (dg.startDate||'') + ' 근무를 끊지 않고 계속 근무중으로 복원 (마감 ' + (p.endDate ? p.endDate + ' ' + (p.endTime||'') : '기간미정') + ')\n'
+    + '· ' + (dg.subName||'대근 간병인') + '님: 이 환자 근무 기록과 자동 간병일지 삭제\n'
+    + '· 대근보고도 함께 지워져요\n\n'
+    + '※ 대근 간병인에게 이미 지급한 급여가 있으면 재무관리 지출결의서는 따로 정리해주세요.')) return;
+  applyActiveDaegeunCancel(p, dg);
+  save();
+  closeOverlay('swap-overlay');
+  refreshCalendarIfOpen(); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
+  openPatient(p.id);
+  toast('✅ 대근이 취소됐어요. ' + (dg.origCgName||'원 간병인') + '님 근무중으로 복원');
+}
+function applyActiveDaegeunCancel(p, dg) {
+  const pid = String(p.id);
+  const orig = caregivers.find(c=>String(c.id)===String(dg.origCgId));
+  const sub = dg.subCgId ? caregivers.find(c=>String(c.id)===String(dg.subCgId)) : null;
+
+  // ── 대근 간병인 되돌리기 ──
+  if(sub && String(sub.id) !== String(orig && orig.id)) {
+    const onThis = String(sub.patientId||'') === pid;
+    if(onThis) {
+      // 이 근무건에 걸어둔 배상보험이 있으면 이력으로 보관 (해지 확인용 — 지우지 않음)
+      syncInsuranceForPatientChange(sub, pid, '', p.name);
+      // 대근 기간 자동 간병일지 삭제 (수기 기록은 보호)
+      const lastDay = [sub.endDate||'', todayStr()].sort().pop();
+      for(let i = attendance.length - 1; i >= 0; i--) {
+        const a = attendance[i];
+        if(String(a.cgId) !== String(sub.id) || a.auto !== true) continue;
+        const d = a.inDate || a.date;
+        if(!d || d < dg.startDate || d > lastDay) continue;
+        if(d === dg.startDate && (a.inTime||'') !== (dg.startTime||'')) continue; // 같은 날 앞 근무건 기록은 남김
+        attendance.splice(i, 1);
+      }
+      // 이 환자 근무 이력 삭제 (다른 기기에서 되살아나지 않게 삭제기록)
+      if(sub.assignHistory && sub.assignHistory.some(h => String(h.patientId)===pid && h.startDate===dg.startDate)) {
+        sub.assignHistory = sub.assignHistory.filter(h => !(String(h.patientId)===pid && h.startDate===dg.startDate));
+        addDeletedHistKey(sub.id, pid, dg.startDate);
+        addHistTombstone(sub, pid, dg.startDate);
+      }
+      const prev = dg.subPrev;
+      if(prev) {
+        sub.workStatus = prev.workStatus || '예비';
+        sub.startDate = prev.startDate; sub.startTime = prev.startTime; sub.endDate = prev.endDate; sub.endTime = prev.endTime;
+        sub.duration = prev.duration; sub.pay = prev.pay; sub.hospital = prev.hospital;
+        if(prev.earlyEndPatientId) sub.earlyEndPatientId = prev.earlyEndPatientId; else delete sub.earlyEndPatientId;
+        if(prev.returnedAt) sub._returnedToPoolAt = prev.returnedAt; else delete sub._returnedToPoolAt;
+      } else {
+        // 투입 전 상태 기록이 없는 예전 대근: 남은 근무 이력 중 가장 최근 건으로 맞춤
+        const last = (sub.assignHistory||[]).slice().sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''))[0];
+        sub.workStatus = (dg.subNew || !last) ? '예비' : '종료';
+        sub.startDate = last ? (last.startDate||'') : ''; sub.startTime = last ? (last.startTime||'') : '';
+        sub.endDate = last ? (last.endDate||'') : ''; sub.endTime = last ? (last.endTime||'') : '';
+        sub.duration = ''; if(last && last.pay) sub.pay = last.pay;
+        if(last && last.hospital) sub.hospital = last.hospital;
+        delete sub.earlyEndPatientId; delete sub._returnedToPoolAt;
+      }
+      sub.patientId = '';
+      sub.insurancePatientId = '';
+    }
+    delete sub.daegeunOf;
+    markCgEdited(sub.id);
+  }
+
+  // ── 원 간병인 복원 (끊었던 근무건을 다시 이어서) ──
+  if(orig && (!orig.patientId || String(orig.patientId) === pid)) {
+    const splitEndDate = orig.endDate || dg.startDate;
+    // 대근 시작 때 보관으로 넘어간 배상보험을 현재 건으로 되돌림
+    if(!orig.patientId && !orig.insuranceActive && orig.insuranceHistory && orig.insuranceHistory.length) {
+      const ih = orig.insuranceHistory[0];
+      if(ih && String(ih.patientId) === pid && (ih.archivedAt||'') >= (dg.startDate||'')) {
+        orig.insuranceActive = !!ih.active; orig.insuranceStartDate = ih.startDate||''; orig.insuranceExpiry = ih.expiry||'';
+        orig.insuranceMemo = ih.memo||''; orig.insuranceTerminated = !!ih.terminated; orig.insuranceCarried = !!ih.carried;
+        orig.insurancePolicyKey = ih.policyKey||'';
+        orig.insuranceHistory = orig.insuranceHistory.slice(1);
+        addDeletedInsHistKey(orig.id, _insHistKeyFor(ih));
+      }
+    }
+    orig.insurancePatientId = pid;
+    orig.patientId = pid;
+    orig.workStatus = '근무중';
+    orig.endDate = p.endDate || ''; orig.endTime = p.endTime || '';
+    if(orig.startDate && orig.endDate) recalcDuration(orig, orig.endDate); else orig.duration = '';
+    delete orig.earlyEndPatientId; delete orig._returnedToPoolAt;
+    // 끊어서 정산했던 근무건 이력을 다시 진행 중 근무건으로
+    const h = (orig.assignHistory||[]).find(x => String(x.patientId)===pid && x.startDate===(orig.startDate||''));
+    if(h) {
+      delete h.daegeunSplit;
+      h.endDate = orig.endDate; h.endTime = orig.endTime; h.status = '근무중';
+      touchHist(h);
+    }
+    // 대근 시작일 간병일지의 퇴근시각(대근 시작 시각)을 하루 끝으로 되돌림
+    attendance.forEach(a => {
+      if(String(a.cgId) !== String(orig.id) || a.auto !== true || a.commute === true) return;
+      const d = a.inDate || a.date;
+      if(d === splitEndDate && (a.outDate||d) === splitEndDate && orig.endDate !== splitEndDate) {
+        a.outDate = splitEndDate; a.outTime = '23:59'; markAttendEdited(a.id);
+      }
+    });
+    markCgEdited(orig.id);
+    autoFillAttendance(String(orig.id));
+    p.caregiverName = orig.name;
+  }
+
+  // ── 환자: 대근 기록 정리 ──
+  if(p.recruitHistory && p.recruitHistory.length) {
+    p.recruitHistory = p.recruitHistory.filter(h => !(h.reason === '대근' && h.recruitDate === dg.startDate && (h.newCg||'') === (dg.subName||'')));
+  }
+  reportLogs = reportLogs.filter(l => !(l.type === 'daegeun' && String(l.dgId) === String(dg.id)));
+  delete p.daegeun;
+  markPtEdited(p.id);
 }
 
 // 간병인 한 명을 이 환자 근무에서 마감 (자동종료와 같은 순서: 상태 확정 → 이력 → 보험 → 매칭 해제)
@@ -9922,6 +10060,9 @@ function processDaegeun() {
         sub = null;
       }
       if(sub) {
+        // (26_12_18_04) 대근 취소 때 이 간병인을 원래 상태로 되돌릴 수 있게 투입 전 상태를 남겨둠
+        dg.subPrev = { workStatus: sub.workStatus||'', startDate: sub.startDate||'', startTime: sub.startTime||'', endDate: sub.endDate||'', endTime: sub.endTime||'',
+          duration: sub.duration||'', pay: sub.pay||'', hospital: sub.hospital||'', earlyEndPatientId: sub.earlyEndPatientId||'', returnedAt: sub._returnedToPoolAt||'' };
         applyReassignCore(sub, pt, { startDate: dg.startDate, startTime: dg.startTime||'', endDate: dg.returnDate, endTime: dg.returnTime||'', pay: subPay });
         recalcDuration(sub, dg.returnDate);
       } else {
@@ -9937,6 +10078,7 @@ function processDaegeun() {
             career: s.career||'', dayOff: '', specialty: '', accident: '', feedback: s.note||'' };
           recalcDuration(sub, dg.returnDate);
           caregivers.unshift(sub);
+          dg.subNew = true; // (26_12_18_04) 대근 때문에 새로 만든 간병인 기록
         }
         pt.caregiverName = sub.name; pt.status = '매칭완료'; pt.recruited = true;
         delete pt.startCancelled;
