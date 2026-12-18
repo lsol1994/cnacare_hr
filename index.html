@@ -1266,7 +1266,7 @@ select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%
     <button id="rpt-tab-all"     class="btn btn-teal btn-sm" onclick="setRptType('all')">전체</button>
     <button id="rpt-tab-matched" class="btn btn-sm"          onclick="setRptType('matched')">📋 매칭 보고</button>
     <button id="rpt-tab-replace" class="btn btn-sm"          onclick="setRptType('replace')" style="border-color:var(--amber);color:var(--amber)">🔄 교체 보고</button>
-    <button id="rpt-tab-daegeun" class="btn btn-sm"          onclick="setRptType('daegeun')" style="border-color:var(--blue);color:var(--blue)">🔁 대근 보고</button>
+    <button id="rpt-tab-daegeun" class="btn btn-sm"          onclick="setRptType('daegeun')" style="border-color:var(--blue);color:var(--blue)">🔁 대근·외출 보고</button>
     <button id="rpt-tab-ended"   class="btn btn-sm"          onclick="setRptType('ended')">✅ 종료 보고</button>
   </div>
   <div style="display:grid;grid-template-columns:1fr 400px;gap:1.25rem;align-items:start" class="layout-2col">
@@ -2778,7 +2778,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_18_04';
+const APP_BUILD = '26_12_18_05';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -3824,7 +3824,8 @@ var PICK_MENUS = {
   swap: function(id){ return { title:'교체 방법 선택', items:[
     ['🔀 맞교체<span class="pm-sub">같은 시각에 바로 교대</span>', "openDirectSwap('"+id+"')"],
     ['⏱️ 교체(시차)<span class="pm-sub">퇴실·입실 시각이 다를 때</span>', "openGapSwap('"+id+"')"],
-    ['🔁 대근<span class="pm-sub">잠깐 다른 간병인 · 원 간병인 복귀</span>', "openDaegeun('"+id+"')"] ]}; },
+    ['🔁 대근<span class="pm-sub">잠깐 다른 간병인 · 원 간병인 복귀</span>', "openDaegeun('"+id+"')"],
+    ['🚶 외출<span class="pm-sub">잠깐 나갔다가 같은 간병인 복귀</span>', "openOuting('"+id+"')"] ]}; },
   onsite: function(id){ return { title:'현장 취소 (도착 후 취소)', items:[
     ['🚫 환자 + 간병인 모두 종료', "confirmOnsiteCancel('"+id+"')"],
     ['🚫 간병인만 종료<span class="pm-sub">환자는 모집중으로 다시 구인</span>', "confirmOnsiteCancelReassign('"+id+"')"] ]}; },
@@ -3888,6 +3889,11 @@ function ptSwapInfo(p) {
   var dg = getDaegeun(p);
   if(dg) {
     var act = dg.phase==='active';
+    if(isOuting(dg)) return { kind: act ? '🚶 외출 중' : '🚶 외출 예정', color:'var(--blue)',
+      fromLbl: '간병인', fromName: dg.origCgName||'—',
+      fromNote: act ? '외출 중 · ' + (dg.returnDate||'') + ' ' + (dg.returnTime||'') + ' 복귀' : (dg.startDate||'') + ' ' + (dg.startTime||'') + ' 외출',
+      toLbl: '복귀', toName: dg.origCgName||'—',
+      toNote: (dg.returnDate||'') + ' ' + (dg.returnTime||'') + ' 복귀 (새 근무건)' };
     return { kind: act ? '🔁 대근 중' : '🔁 대근 예정', color:'var(--blue)',
       fromLbl: '원 간병인', fromName: dg.origCgName||'—',
       fromNote: act ? '쉬는 중 · ' + (dg.returnDate||'') + ' ' + (dg.returnTime||'') + ' 복귀' : (dg.startDate||'') + ' ' + (dg.startTime||'') + ' 부터 쉼 · ' + (dg.returnDate||'') + ' 복귀',
@@ -4609,7 +4615,7 @@ function ptRowHTML(p) {
         ${(ptDisplayTab(p)==='모집중' && !p.reservedCgId && !p.pendingReplacement && !caregivers.some(c=>String(c.patientId)===String(p.id)))?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openReserveCg('${p.id}')">📅 간병인 예약</button>`:''}
         ${(p.status==='매칭완료' && !p.reservedCgId)?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openExtendPatient('${p.id}')">📅 연장</button>`:''}
         ${(p.status==='매칭완료' && !p.recruitInfo && !p.reservedCgId && !getDaegeun(p))?`<button class="btn btn-sm" style="border-color:var(--green);color:var(--green)" onclick="event.stopPropagation();openPickMenu(this,'swap','${p.id}')">🔀 교체 ▾</button>`:''}
-        ${getDaegeun(p)?`<button class="btn btn-sm" style="border-color:var(--blue);color:#fff;background:var(--blue)" onclick="openPatient('${p.id}')">🔁 ${getDaegeun(p).phase==='active'?'대근중':'대근예정'} · ${getDaegeun(p).returnDate.slice(5)} 복귀</button>`:''}
+        ${getDaegeun(p)?`<button class="btn btn-sm" style="border-color:var(--blue);color:#fff;background:var(--blue)" onclick="openPatient('${p.id}')">${dgIcon(getDaegeun(p))} ${dgWord(getDaegeun(p))}${getDaegeun(p).phase==='active'?'중':'예정'} · ${getDaegeun(p).returnDate.slice(5)} 복귀</button>`:''}
         ${(p.pay && p.status!=='종료')?`<button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="openPayChangeModal('${p.id}','','card')">📈 일급 변경${getPtPayChanges(p).length?' <span style="font-size:10px">('+getPtPayChanges(p).length+')</span>':''}</button>`:''}
         ${(p.status!=='종료' && caregivers.some(c=>String(c.patientId)===String(p.id)))?`<button class="btn btn-sm" style="border-color:var(--amber);color:var(--amber)" onclick="event.stopPropagation();openPickMenu(this,'onsite','${p.id}')">🚫 현장 취소 ▾</button>`:''}
         <button class="btn btn-sm" onclick="openPatient('${p.id}')">상세</button>
@@ -4804,8 +4810,8 @@ function openPatient(id) {
     </div>` : ''}
     ${getDaegeun(p) ? (function(dg){ return `
     <div class="hr"></div>
-    <div style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--blue);margin-bottom:8px">🔁 ${dg.phase==='active'?'대근 진행중':'대근 예정'}</div>
-    <div style="font-size:11px;color:var(--gray);margin:0 0 8px">대근 ${dgDaysText(dg)} · 복귀 시각에 원 간병인이 새 근무건으로 자동 복귀해요</div>
+    <div style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--blue);margin-bottom:8px">${dgIcon(dg)} ${dgWord(dg)} ${dg.phase==='active'?'진행중':'예정'}</div>
+    <div style="font-size:11px;color:var(--gray);margin:0 0 8px">${dgWord(dg)} ${dgDaysText(dg)} · 복귀 시각에 ${isOuting(dg)?(dg.origCgName||'간병인')+'님이':'원 간병인이'} 새 근무건으로 자동 복귀해요</div>
     <div style="display:flex;gap:6px;margin-bottom:8px">
       ${dg.phase==='active'
         ? `<button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDaegeun('${p.id}')">🕐 복귀일 변경</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--blue);color:var(--blue)" onclick="daegeunReturnNow('${p.id}')">⏪ 지금 복귀</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--red);color:var(--red)" onclick="cancelDaegeun('${p.id}')">✕ 대근 취소</button>`
@@ -9023,7 +9029,7 @@ function confirmExtend(ptId) {
     p.endDate = newEndDate; p.endTime = newEndTime;
     if(days!==null&&days>=0) p.duration = days+'일';
     delete p.recruitInfo;
-    if(cg && !getDaegeun(p)){cg.endDate=newEndDate;cg.endTime=newEndTime;if(days!==null&&days>=0)cg.duration=days+'일';} // (26_12_17_06) 대근 중엔 환자 마감만 연장 (복귀하는 원 간병인이 새 마감을 이어받음)
+    if(cg && (!getDaegeun(p) || (isOuting(getDaegeun(p)) && getDaegeun(p).phase==='active'))){cg.endDate=newEndDate;cg.endTime=newEndTime;if(days!==null&&days>=0)cg.duration=days+'일';} // (26_12_17_06) 대근 중엔 환자 마감만 연장 (복귀하는 원 간병인이 새 마감을 이어받음)
     markPtEdited(p.id); // Firebase 덮어쓰기 방지 (10초)
     if(cg) markCgEdited(cg.id);
     _extendingPtId = null; // (26_10_19_02) 자동종료 보류 해제
@@ -9272,6 +9278,7 @@ function openGapSwap(ptId) {
     + '<div style="background:var(--teal-lt);border-radius:var(--rsm);padding:8px 12px;margin-bottom:.875rem;font-size:12px;color:var(--teal);font-weight:600;min-height:32px" id="gswap-preview"></div>'
     + '<div class="hr"></div>'
     + '<div class="field"><label>교체할 새 간병인 <span style="font-size:10px;font-weight:400;color:var(--gray)">(등록된 간병인을 고르면 정보가 자동으로 채워져요)</span></label>'
+    + cgSelectSearchHtml('gswap-cg-select')
     + '<select id="gswap-cg-select" onchange="gapFillFromCg(&quot;' + ptIdEsc + '&quot;, this.value)">' + selectOptionsHtml + '</select></div>'
     + '<div class="g2">'
     + '<div class="field"><label>이름 <span style="color:var(--red)">*</span></label><input type="text" id="gswap-name" value="' + (rep.name||'') + '"></div>'
@@ -9297,6 +9304,24 @@ function openGapSwap(ptId) {
 }
 
 // 퇴실일이 바뀌었는데 입실일이 아직 비어있으면 같은 날짜로 자동 채워줌(편의) + 미리보기 텍스트 갱신
+// (26_12_18_04) 교체·대근 간병인 목록 검색 — 이름·연락처로 목록을 좁힘 ('직접 입력' 칸은 항상 남김)
+function cgSelectSearchHtml(selId) {
+  return '<input type="search" id="' + selId + '-q" placeholder="🔍 이름·연락처로 검색" autocomplete="off" style="margin-bottom:6px" oninput="filterCgSelect(&quot;' + selId + '&quot;, this.value)">';
+}
+function filterCgSelect(selId, q) {
+  const el = document.getElementById(selId);
+  if(!el) return;
+  if(!el._allOpts) el._allOpts = [...el.options].map(o => ({ v: o.value, t: o.text }));
+  const cur = el.value;
+  const qq = String(q||'').trim().toLowerCase(), qd = qq.replace(/[^0-9]/g, '');
+  const hit = o => !o.v || !qq || o.t.toLowerCase().indexOf(qq) >= 0 || (qd.length >= 3 && o.t.replace(/[^0-9]/g, '').indexOf(qd) >= 0);
+  const list = el._allOpts.filter(hit);
+  el.innerHTML = list.map(o => '<option value="' + String(o.v).replace(/"/g,'&quot;') + '">' + o.t.replace(/</g,'&lt;') + '</option>').join('');
+  if(list.some(o => String(o.v) === String(cur))) el.value = cur;
+  const n = list.filter(o => o.v).length;
+  if(qq && list[0] && !list[0].v) el.options[0].text = n ? '✏️ 직접 입력 · 검색 ' + n + '명' : '✏️ 직접 입력 · 검색 결과 없음';
+  else if(list[0] && !list[0].v) el.options[0].text = el._allOpts[0].t;
+}
 function onGapSwapPreview(ptId) {
   const p = patients.find(x=>String(x.id)===String(ptId));
   const outDateEl = document.getElementById('gswap-out-date');
@@ -9561,6 +9586,7 @@ function dgSubView(dg) {
 
 // ── 대근보고 문구 ──
 function buildDaegeunReport(pt, dg) {
+  if(isOuting(dg)) return buildOutingReport(pt, dg); // (26_12_18_04)
   const ptName   = pt ? pt.name : '________';
   const hospital = pt ? (pt.hospital||'') : '';
   const sub = dgSubView(dg) || {};
@@ -9609,7 +9635,7 @@ function showDaegeunReportPopup(pt, msg) {
   const popup = document.getElementById('remind-popup');
   if(!popup) return;
   document.getElementById('remind-popup-body').innerHTML =
-    `🔁 <strong>${pt.name}</strong> 대근보고가 자동 작성됐어요!\n\n` +
+    `${isOuting(getDaegeunForReport(pt))?'🚶':'🔁'} <strong>${pt.name}</strong> ${isOuting(getDaegeunForReport(pt))?'외출':'대근'}보고가 자동 작성됐어요!\n\n` +
     `<div style="background:rgba(255,255,255,.15);border-radius:6px;padding:10px;margin-top:6px;font-size:12px;white-space:pre-wrap;line-height:1.8">${msg}</div>`;
   popup.style.display = 'block';
   let copyBtn = document.getElementById('remind-copy-btn');
@@ -9620,8 +9646,9 @@ function showDaegeunReportPopup(pt, msg) {
     copyBtn.style.marginTop = '6px';
     popup.appendChild(copyBtn);
   }
-  copyBtn.textContent = '📋 대근보고 복사';
-  copyBtn.onclick = () => { doCopy(msg); toast('✅ 대근보고 복사됐어요!'); };
+  const _w = isOuting(getDaegeunForReport(pt)) ? '외출' : '대근';
+  copyBtn.textContent = '📋 ' + _w + '보고 복사';
+  copyBtn.onclick = () => { doCopy(msg); toast('✅ ' + _w + '보고 복사됐어요!'); };
   if(cfg.sound !== false) playBeep();
 }
 
@@ -9630,6 +9657,7 @@ function openDaegeun(ptId) {
   const p = patients.find(x=>String(x.id)===String(ptId));
   if(!p) return;
   const dg = getDaegeun(p);
+  if(isOuting(dg)) { openOuting(ptId); return; } // (26_12_18_04)
   const ptIdEsc = String(ptId).replace(/'/g,"\\'");
   const esc = v => String(v==null?'':v).replace(/"/g,'&quot;');
   if(dg && dg.phase === 'active') {
@@ -9670,6 +9698,7 @@ function openDaegeun(ptId) {
     + '<div style="background:var(--teal-lt);border-radius:var(--rsm);padding:8px 12px;margin-bottom:.875rem;font-size:12px;color:var(--teal);font-weight:600;min-height:32px" id="dg-preview"></div>'
     + '<div class="hr"></div>'
     + '<div class="field"><label>대근 간병인 <span style="font-size:10px;font-weight:400;color:var(--gray)">(협회 간병인을 고르면 그 기록으로 근무가 잡혀요 — 새로 만들지 않아 중복이 안 생겨요)</span></label>'
+    + cgSelectSearchHtml('dg-cg-select')
     + '<select id="dg-cg-select" onchange="dgFillFromCg(this.value)">' + opts + '</select></div>'
     + '<div class="g2">'
     + '<div class="field"><label>이름 <span style="color:var(--red)">*</span></label><input type="text" id="dg-name" value="' + esc(s.name) + '"></div>'
@@ -9807,6 +9836,7 @@ function daegeunReturnNow(ptId) {
   const p = patients.find(x=>String(x.id)===String(ptId));
   const dg = getDaegeun(p);
   if(!p || !dg || dg.phase !== 'active') return;
+  if(isOuting(dg)) { outingReturnNow(p, dg); return; } // (26_12_18_04)
   const n = new Date();
   const d = toLocalDateStr(n), t = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
   if(!confirm('지금(' + d + ' ' + t + ') ' + (dg.origCgName||'원 간병인') + '님이 복귀한 것으로 처리할까요?\n' + (dg.subName||'대근 간병인') + '님 근무는 지금 끝나요.')) return;
@@ -9837,10 +9867,11 @@ function cancelDaegeun(ptId) {
   const p = patients.find(x=>String(x.id)===String(ptId));
   const dg = getDaegeun(p);
   if(!p || !dg) return;
-  if(dg.phase === 'active') { cancelActiveDaegeun(p, dg); return; } // (26_12_18_04) 이미 시작된 대근도 취소
+  if(dg.phase === 'active') { if(isOuting(dg)) cancelActiveOuting(p, dg); else cancelActiveDaegeun(p, dg); return; } // (26_12_18_04) 이미 시작된 대근·외출도 취소
   if(dg.phase !== 'reserved') return;
   const cg = caregivers.find(c=>String(c.id)===String(dg.origCgId));
-  if(!confirm('대근 예약을 취소할까요?\n' + (dg.origCgName||'') + '님이 원래 마감일(' + (p.endDate||'기간미정') + ' ' + (p.endTime||'') + ')까지 계속 근무하는 것으로 되돌아가요.\n작성된 대근보고도 함께 지워져요.')) return;
+  const _w = dgWord(dg);
+  if(!confirm(_w + ' 예약을 취소할까요?\n' + (dg.origCgName||'') + '님이 원래 마감일(' + (p.endDate||'기간미정') + ' ' + (p.endTime||'') + ')까지 계속 근무하는 것으로 되돌아가요.\n작성된 ' + _w + '보고도 함께 지워져요.')) return;
   if(cg && String(cg.patientId) === String(p.id) && cg.workStatus !== '종료') {
     const oldEnd = cg.endDate;
     cg.endDate = p.endDate || ''; cg.endTime = p.endTime || '';
@@ -9859,7 +9890,7 @@ function cancelDaegeun(ptId) {
   closeOverlay('swap-overlay');
   refreshCalendarIfOpen(); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
   openPatient(ptId);
-  toast('✅ 대근 예약이 취소됐어요.');
+  toast('✅ ' + _w + ' 예약이 취소됐어요.');
 }
 
 // (26_12_18_04) 진행 중(이미 시작된) 대근 취소 = 대근이 없었던 것으로 되돌림
@@ -10032,6 +10063,295 @@ function dgFinish(pt, dg, note) {
   markPtEdited(pt.id);
 }
 
+// ══ (26_12_18_04) 외출: 간병인이 잠깐 나갔다가 같은 간병인이 돌아옴 ══
+// 업무 규칙(SOL 2026-12-18): 나간 시각에 근무를 끊어서 정산하고, 돌아온 시각부터 새 근무건(1일부터).
+//  업체에는 "외출보고"를 따로 올림. 환자 시작일·마감일은 그대로.
+// 데이터: 대근과 같은 pt.daegeun 칸을 쓰고 kind:'outing' (대근 간병인 없음, subCgId = '')
+// 처리: 외출 시각 → 근무 마감(끊어서 정산) 후 같은 간병인을 복귀 시각부터 대기중으로 다시 연결 (교체(시차)처럼 공백 처리)
+//       복귀 시각 → 근무중 전환 후 외출 기록 마무리. 외출 중에도 간병인이 환자에 연결돼 있어 재모집 전환이 일어나지 않음.
+function isOuting(dg) { return !!(dg && dg.kind === 'outing'); }
+function dgWord(dg) { return isOuting(dg) ? '외출' : '대근'; }
+function dgIcon(dg) { return isOuting(dg) ? '🚶' : '🔁'; }
+function buildOutingReport(pt, dg) {
+  const ptName   = pt ? pt.name : '________';
+  const hospital = pt ? (pt.hospital||'') : '';
+  const startStr = dg ? formatReportDate(dg.startDate, dg.startTime) : '________';
+  const retStr   = dg ? formatReportDate(dg.returnDate, dg.returnTime) : '________';
+  const len = dg ? dgDaysText(dg) : '';
+  return `외출환자: ${ptName}(${hospital})
+간병인: ${(dg && dg.origCgName) || '________'}
+외출기간 : ${startStr} ~ ${retStr}${len ? ' ('+len+')' : ''}
+복귀일시 : ${retStr} (${(dg && dg.origCgName) || '간병인'} 복귀)`;
+}
+function openOuting(ptId) {
+  const p = patients.find(x=>String(x.id)===String(ptId));
+  if(!p) return;
+  const dg = getDaegeun(p);
+  if(dg && !isOuting(dg)) { toast('대근이 걸려 있는 환자예요. 대근이 끝난 뒤 외출을 등록해주세요', true); return; }
+  const ptIdEsc = String(ptId).replace(/'/g,"\\'");
+  const esc = v => String(v==null?'':v).replace(/"/g,'&quot;');
+  const act = !!(dg && dg.phase === 'active');
+  const cg = act ? caregivers.find(c=>String(c.id)===String(dg.origCgId)) : caregivers.find(c=>String(c.patientId)===String(ptId)&&c.workStatus!=='종료');
+  if(!cg) { toast('현재 매칭된 간병인이 없어요', true); return; }
+  if(!dg && (p.recruitInfo || p.reservedCgId)) { toast('맞교체·교체·예약이 걸려 있는 환자는 외출을 등록할 수 없어요. 먼저 정리해주세요', true); return; }
+  document.getElementById('swap-title').textContent = act ? '🕐 ' + p.name + ' 외출 복귀일 변경' : (dg ? '🕐 ' + p.name + ' 외출 일정 변경' : '🚶 ' + p.name + ' 외출 등록');
+  document.getElementById('swap-body').innerHTML = '<div style="background:var(--surface2);border-radius:var(--rsm);padding:10px 12px;margin-bottom:1rem;font-size:12px;color:var(--gray)">'
+    + '<div>환자 기간: <b style="color:var(--black)">' + (p.startDate||'') + ' ~ ' + (p.endDate ? p.endDate + ' ' + (p.endTime||'') : '기간미정') + '</b> <span style="color:var(--teal)">(그대로 유지)</span></div>'
+    + (act ? '<div>외출 시작: <b style="color:var(--black)">' + dg.startDate + ' ' + (dg.startTime||'') + '</b></div>' : '')
+    + '</div>'
+    + '<div class="field"><label>외출하는 간병인 <span style="font-size:10px;font-weight:400;color:var(--gray)">(지금 매칭된 간병인 — 같은 간병인이 복귀해요)</span></label>'
+    + '<select id="og-cg-select" disabled><option value="' + cg.id + '" selected>' + cg.name + (cg.phone?' · '+formatPhone(cg.phone):'') + '</option></select></div>'
+    + (act ? '' : '<div class="field"><label>외출 (간병인 퇴실) <span style="color:var(--red)">*</span></label>'
+      + '<div class="g2"><input type="date" id="dg-start-date" value="' + esc(dg?dg.startDate:'') + '" oninput="onOutingPreview(&quot;' + ptIdEsc + '&quot;)">'
+      + '<input type="time" id="dg-start-time" value="' + esc(dg?dg.startTime:'') + '" oninput="onOutingPreview(&quot;' + ptIdEsc + '&quot;)"></div></div>')
+    + '<div class="field"><label>복귀 (간병인 다시 입실) <span style="color:var(--red)">*</span></label>'
+    + '<div class="g2"><input type="date" id="dg-ret-date" value="' + esc(dg?dg.returnDate:'') + '" oninput="onOutingPreview(&quot;' + ptIdEsc + '&quot;)">'
+    + '<input type="time" id="dg-ret-time" value="' + esc(dg?dg.returnTime:'') + '" oninput="onOutingPreview(&quot;' + ptIdEsc + '&quot;)"></div></div>'
+    + '<div style="background:var(--teal-lt);border-radius:var(--rsm);padding:8px 12px;margin-bottom:.875rem;font-size:12px;color:var(--teal);font-weight:600;min-height:32px" id="dg-preview"></div>'
+    + '<div style="font-size:11px;color:var(--gray);margin-bottom:.875rem;line-height:1.6">· 외출 시각에 ' + cg.name + '님 근무가 끝나고 그때까지 정산돼요.<br>· 외출 시간 동안은 근무가 없는 공백이에요.<br>· 복귀 시각에 ' + cg.name + '님이 자동으로 다시 근무중이 되고, 새 근무건(1일부터)으로 계산돼요.<br>· 외출보고가 자동으로 작성돼요.</div>'
+    + '<div style="display:flex;gap:8px;margin-top:1rem">'
+    + '<button class="btn btn-teal" style="flex:1;justify-content:center" onclick="confirmOuting(&quot;' + ptIdEsc + '&quot;)">' + (dg ? '변경 저장' : '외출 등록') + '</button>'
+    + (dg ? '<button class="btn" style="border-color:var(--red);color:var(--red)" onclick="cancelDaegeun(&quot;' + ptIdEsc + '&quot;)">✕ 외출 취소</button>' : '')
+    + '<button class="btn" onclick="closeOverlay(&quot;swap-overlay&quot;)">닫기</button></div>';
+  document.getElementById('swap-overlay').classList.add('open');
+  if(dg) onOutingPreview(ptId);
+}
+function onOutingPreview(ptId) {
+  const p = patients.find(x=>String(x.id)===String(ptId));
+  const prev = document.getElementById('dg-preview');
+  if(!prev || !p) return;
+  const cur = getDaegeun(p);
+  const v = id => (document.getElementById(id)||{}).value || '';
+  const sd = document.getElementById('dg-start-date');
+  if(sd && sd.value && !v('dg-ret-date')) document.getElementById('dg-ret-date').value = sd.value; // 편의: 복귀일 비어 있으면 같은 날로
+  const dg = { startDate: sd ? v('dg-start-date') : (cur&&cur.startDate), startTime: sd ? v('dg-start-time') : (cur&&cur.startTime), returnDate: v('dg-ret-date'), returnTime: v('dg-ret-time') };
+  if(!dg.startDate || !dg.returnDate) { prev.textContent = ''; return; }
+  const err = daegeunTimeError(p, dg, null);
+  if(err) { prev.textContent = '⚠️ ' + err.replace('대근', '외출'); prev.style.color = 'var(--red)'; return; }
+  prev.textContent = '→ 외출 시간: ' + dgDaysText(dg);
+  prev.style.color = 'var(--teal)';
+}
+function confirmOuting(ptId) {
+  const p = patients.find(x=>String(x.id)===String(ptId));
+  if(!p) return;
+  const old = getDaegeun(p);
+  if(old && !isOuting(old)) return;
+  const v = id => ((document.getElementById(id)||{}).value || '').trim();
+  if(old && old.phase === 'active') { // 외출 중: 복귀 일시만 변경
+    const nd = { startDate: old.startDate, startTime: old.startTime, returnDate: v('dg-ret-date'), returnTime: v('dg-ret-time') };
+    const err = daegeunTimeError(p, nd, null);
+    if(err) { toast(err.replace('대근', '외출'), true); return; }
+    const r = outingMoveReturn(p, old, nd.returnDate, nd.returnTime);
+    if(r) { toast(r, true); return; }
+    outingAfterChange(p);
+    closeOverlay('swap-overlay');
+    toast('✅ 복귀 일시가 ' + nd.returnDate + ' ' + nd.returnTime + '(으)로 바뀌었어요.');
+    return;
+  }
+  const cg = caregivers.find(c=>String(c.patientId)===String(ptId)&&c.workStatus!=='종료');
+  if(!cg) { toast('현재 매칭된 간병인이 없어요', true); return; }
+  if(!old && (p.recruitInfo || p.reservedCgId)) { toast('맞교체·교체·예약이 걸려 있는 환자는 외출을 등록할 수 없어요', true); return; }
+  const dg = {
+    id: old ? old.id : genId(), kind: 'outing', phase: 'reserved',
+    startDate: v('dg-start-date'), startTime: v('dg-start-time'),
+    returnDate: v('dg-ret-date'), returnTime: v('dg-ret-time'),
+    origCgId: String(cg.id), origCgName: cg.name || '', subCgId: '', subName: cg.name || '',
+    createdAt: old ? old.createdAt : new Date().toISOString()
+  };
+  if(!dg.startTime || !dg.returnTime) { toast('외출·복귀 시간을 입력해주세요', true); return; }
+  const err = daegeunTimeError(p, dg, cg);
+  if(err) { toast(err.replace('대근', '외출'), true); return; }
+  const oldCgEndDate = cg.endDate;
+  cg.endDate = dg.startDate; cg.endTime = dg.startTime;
+  if(cg.startDate) { const d = Math.round((parseLocalDate(dg.startDate)-parseLocalDate(cg.startDate))/86400000); if(d >= 0) cg.duration = d+'일'; }
+  p.daegeun = dg;
+  markCgEdited(cg.id); markPtEdited(p.id);
+  upsertDaegeunReport(p, dg);
+  save();
+  trimAttendanceGhosts(String(cg.id), oldCgEndDate, dg.startDate);
+  autoFillAttendance(String(cg.id));
+  const r = processDaegeun();
+  if(r.changed) save();
+  refreshCalendarIfOpen();
+  closeOverlay('swap-overlay'); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
+  if(document.getElementById('pt-overlay') && document.getElementById('pt-overlay').classList.contains('open')) openPatient(ptId);
+  showDaegeunReportPopup(p, buildDaegeunReport(p, getDaegeunForReport(p) || dg));
+  toast(old ? '✅ 외출 일정이 변경됐어요.' : `✅ 외출 등록됐어요. ${dg.startDate} ${dg.startTime} 외출 → ${dg.returnDate} ${dg.returnTime} ${cg.name}님 복귀`);
+}
+function outingAfterChange(p) {
+  markPtEdited(p.id);
+  if(getDaegeun(p)) upsertDaegeunReport(p, getDaegeun(p));
+  save();
+  const r = processDaegeun();
+  if(r.changed) save();
+  refreshCalendarIfOpen(); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
+  if(document.getElementById('pt-overlay') && document.getElementById('pt-overlay').classList.contains('open')) openPatient(p.id);
+}
+// 외출 중인 간병인 (복귀 대기 — 같은 환자에 대기중으로 연결돼 있음)
+function outingWaitingCg(p, dg) {
+  const cg = caregivers.find(c=>String(c.id)===String(dg.origCgId));
+  return (cg && String(cg.patientId) === String(p.id) && cg.workStatus === '대기중') ? cg : null;
+}
+// 복귀 근무건 간병일지(자동) 지우기 — 복귀일부터. 외출일 앞 근무건 기록(수기 고정됨)은 건드리지 않음
+function outingClearReturnAttendance(cg, fromDate, dg) {
+  for(let i = attendance.length - 1; i >= 0; i--) {
+    const a = attendance[i];
+    if(String(a.cgId) !== String(cg.id) || a.auto !== true) continue;
+    const d = a.inDate || a.date;
+    if(!d || d < fromDate) continue;
+    // 외출한 날 기록은 복귀 근무건 기록(같은 날 복귀·복귀 시각에 시작)만 지우고, 외출 전 근무 기록은 남김
+    if(d === dg.startDate && !(dg.returnDate === dg.startDate && (a.inTime||'') === (dg.returnTime||''))) continue;
+    attendance.splice(i, 1);
+  }
+}
+// 같은 날 외출·복귀면 그날 앞 근무건 기록은 고정하고 복귀 근무건 기록을 따로 둠 (applyReassignCore와 같은 방식)
+function outingSplitDayRecord(cg) {
+  const b = attendance.find(a=>a.cgId===String(cg.id) && (a.inDate===cg.startDate || a.date===cg.startDate));
+  if(b) {
+    if(b.auto === true) { b.auto = false; b.outingLocked = true; markAttendEdited(b.id); }
+    const n = { id: genId(), cgId: String(cg.id), inDate: cg.startDate, inTime: cg.startTime||'', outDate: cg.startDate, outTime: '23:59', auto: true };
+    attendance.push(n); markAttendEdited(n.id);
+  }
+}
+function outingMoveReturn(p, dg, retDate, retTime) {
+  const cg = outingWaitingCg(p, dg);
+  if(!cg) return '복귀할 간병인 상태를 확인할 수 없어요 (이미 복귀했거나 다른 곳에 배정됨)';
+  const oldRet = dg.returnDate;
+  // 복귀 근무건 이력이 미리 생겼으면 지움 (새 복귀 일시로 다시 생김)
+  if(cg.assignHistory && cg.assignHistory.some(h => String(h.patientId)===String(p.id) && h.startDate===oldRet && !h.daegeunSplit)) {
+    cg.assignHistory = cg.assignHistory.filter(h => !(String(h.patientId)===String(p.id) && h.startDate===oldRet && !h.daegeunSplit));
+    addDeletedHistKey(cg.id, p.id, oldRet); addHistTombstone(cg, p.id, oldRet);
+  }
+  outingClearReturnAttendance(cg, [oldRet, retDate].sort()[0], dg);
+  dg.returnDate = retDate; dg.returnTime = retTime;
+  cg.startDate = retDate; cg.startTime = retTime;
+  if(cg.endDate) recalcDuration(cg, cg.endDate);
+  outingSplitDayRecord(cg);
+  autoFillAttendance(String(cg.id));
+  markCgEdited(cg.id);
+  return '';
+}
+function outingReturnNow(p, dg) {
+  const n = new Date();
+  const d = toLocalDateStr(n), t = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
+  if(!confirm('지금(' + d + ' ' + t + ') ' + (dg.origCgName||'간병인') + '님이 외출에서 복귀한 것으로 처리할까요?')) return;
+  const err = daegeunTimeError(p, { startDate: dg.startDate, startTime: dg.startTime, returnDate: d, returnTime: t }, null);
+  if(err) { toast(err.replace('대근', '외출'), true); return; }
+  const r = outingMoveReturn(p, dg, d, t);
+  if(r) { toast(r, true); return; }
+  outingAfterChange(p);
+}
+// 외출 자동 처리 (processDaegeun에서 호출)
+function processOuting(pt, dg, now, res) {
+  if(dg.phase === 'reserved') {
+    const sDt = dgDt(dg.startDate, dg.startTime);
+    if(!sDt || now < sDt) return;
+    const orig = caregivers.find(c=>String(c.id)===String(dg.origCgId));
+    if(!orig || String(orig.patientId) !== String(pt.id) || orig.workStatus === '종료' || orig.nextAssign) {
+      dgFinish(pt, dg, '외출 시각에 간병인이 이 환자에 연결돼 있지 않아 외출을 진행하지 않음');
+      res.warns.push(pt.name + ' 외출 취소 (간병인 연결 안 됨)');
+      res.changed = true; return;
+    }
+    const other = caregivers.find(c=>String(c.patientId)===String(pt.id) && c.workStatus!=='종료' && String(c.id)!==String(orig.id));
+    if(other) {
+      dgFinish(pt, dg, '다른 간병인(' + other.name + ')이 매칭돼 있어 외출을 진행하지 않음');
+      res.warns.push(pt.name + ' 외출 취소 (다른 간병인 매칭됨)');
+      res.changed = true; return;
+    }
+    dg.origPrev = { startDate: orig.startDate||'', startTime: orig.startTime||'', duration: orig.duration||'' };
+    dgCloseCg(orig, pt, dg.startDate, dg.startTime, true); // 외출 시각에 끊어서 정산
+    applyReassignCore(orig, pt, { startDate: dg.returnDate, startTime: dg.returnTime||'', endDate: pt.endDate||'', endTime: pt.endTime||'', pay: orig.pay||'' });
+    if(orig.endDate) recalcDuration(orig, orig.endDate);
+    orig.workStatus = '대기중';
+    if(dg.returnDate === dg.startDate) { // 같은 날 복귀: applyReassignCore가 고정한 외출 전 기록에 표시 (외출 취소 때 고정 해제용)
+      const b = attendance.find(a => a.cgId===String(orig.id) && (a.inDate||a.date)===dg.startDate && a.auto===false && a.outTime===(dg.startTime||''));
+      if(b) { b.outingLocked = true; markAttendEdited(b.id); }
+    }
+    markCgEdited(orig.id);
+    autoFillAttendance(String(orig.id));
+    dgPushHist(pt, dg.startDate, dg.startTime, '외출', orig.name, orig.name, '외출 ' + dgDaysText(dg) + ' · ' + dg.returnDate + ' ' + (dg.returnTime||'') + ' 복귀');
+    dg.phase = 'active';
+    markPtEdited(pt.id);
+    res.changed = true;
+  }
+  if(dg.phase === 'active') {
+    const rDt = dgDt(dg.returnDate, dg.returnTime);
+    if(!rDt || now < rDt) return;
+    const orig = caregivers.find(c=>String(c.id)===String(dg.origCgId));
+    if(orig && String(orig.patientId) === String(pt.id) && orig.workStatus !== '종료') {
+      if(orig.workStatus !== '근무중') { orig.workStatus = '근무중'; markCgEdited(orig.id); }
+      dgPushHist(pt, dg.returnDate, dg.returnTime, '외출 복귀', orig.name, orig.name, '');
+      dgFinish(pt, dg, '');
+    } else {
+      dgFinish(pt, dg, '복귀 시각에 간병인이 이 환자에 연결돼 있지 않음');
+      res.warns.push(pt.name + ' 외출 복귀 확인 필요 (간병인 연결 안 됨)');
+    }
+    res.changed = true;
+  }
+}
+// 진행 중(이미 나간) 외출 취소 = 외출이 없었던 것으로 되돌림
+function cancelActiveOuting(p, dg) {
+  const pid = String(p.id);
+  const cg = outingWaitingCg(p, dg);
+  if(!cg) { toast('외출 취소 불가 — 간병인이 복귀 대기 상태가 아니에요 (이미 복귀했거나 다른 곳에 배정됨)', true); return; }
+  const prev = dg.origPrev || {};
+  const h = (cg.assignHistory||[]).find(x => String(x.patientId)===pid && x.daegeunSplit && x.endDate===dg.startDate);
+  if(h && h.settled === true) { toast('외출 취소 불가 — 외출 전 근무건이 이미 정산완료로 확정돼 있어요', true); return; }
+  if(!confirm('진행 중인 외출을 취소할까요? (외출이 없었던 것으로 되돌려요)\n\n· ' + (dg.origCgName||'간병인') + '님: 근무를 끊지 않고 계속 근무중으로 복원\n· 외출보고도 함께 지워져요')) return;
+  applyActiveOutingCancel(p, dg, cg, h);
+  save();
+  closeOverlay('swap-overlay');
+  refreshCalendarIfOpen(); renderPatients(); renderCaregivers(); renderDashboard(); updateSidebar();
+  openPatient(p.id);
+  toast('✅ 외출이 취소됐어요. ' + (dg.origCgName||'간병인') + '님 근무중으로 복원');
+}
+function applyActiveOutingCancel(p, dg, cg, h) {
+  const pid = String(p.id);
+  const prev = dg.origPrev || {};
+  const origStart = prev.startDate || (h && h.startDate) || cg.startDate;
+  const origStartTime = prev.startTime || (h && h.startTime) || '';
+  // 복귀 근무건 이력·간병일지 지우기
+  if(cg.assignHistory && cg.assignHistory.some(x => String(x.patientId)===pid && x.startDate===dg.returnDate && x !== h)) {
+    cg.assignHistory = cg.assignHistory.filter(x => !(String(x.patientId)===pid && x.startDate===dg.returnDate && x !== h));
+    addDeletedHistKey(cg.id, pid, dg.returnDate); addHistTombstone(cg, pid, dg.returnDate);
+  }
+  outingClearReturnAttendance(cg, dg.returnDate, dg);
+  // 외출일 기록: 고정을 풀고 퇴근시각을 하루 끝으로
+  attendance.forEach(a => {
+    if(String(a.cgId) !== String(cg.id)) return;
+    const d = a.inDate || a.date;
+    if(d !== dg.startDate) return;
+    if(a.outingLocked) { a.auto = true; delete a.outingLocked; }
+    if(a.auto === true && a.commute !== true && (a.outDate||d) === dg.startDate && a.outTime === (dg.startTime||'')) { a.outDate = d; a.outTime = '23:59'; }
+    markAttendEdited(a.id);
+  });
+  // 외출 때 보관된 배상보험 기록(이어감 표시)을 지움 — 현재 보험이 그대로 이어지므로
+  if(cg.insuranceHistory && cg.insuranceHistory.length) {
+    const ih = cg.insuranceHistory.find(x => String(x.patientId)===pid && (x.archivedAt||'') >= (dg.startDate||'') && x.continued);
+    if(ih) {
+      cg.insuranceCarried = !!ih.carried;
+      cg.insurancePolicyKey = (ih.policyKey && ih.policyKey !== String(ih.rosterPeriod || ih.id)) ? ih.policyKey : ''; // 외출 때 새로 붙은 연결 키는 걷어냄
+      cg.insuranceHistory = cg.insuranceHistory.filter(x => x !== ih);
+      addDeletedInsHistKey(cg.id, _insHistKeyFor(ih));
+    }
+  }
+  cg.startDate = origStart; cg.startTime = origStartTime;
+  cg.endDate = p.endDate || ''; cg.endTime = p.endTime || '';
+  if(cg.startDate && cg.endDate) recalcDuration(cg, cg.endDate); else cg.duration = prev.duration || '';
+  cg.workStatus = '근무중';
+  delete cg.earlyEndPatientId; delete cg._returnedToPoolAt;
+  if(h) { delete h.daegeunSplit; h.endDate = cg.endDate; h.endTime = cg.endTime; h.status = '근무중'; touchHist(h); }
+  markCgEdited(cg.id);
+  autoFillAttendance(String(cg.id));
+  if(p.recruitHistory && p.recruitHistory.length) {
+    p.recruitHistory = p.recruitHistory.filter(x => !(x.reason === '외출' && x.recruitDate === dg.startDate));
+  }
+  p.caregiverName = cg.name;
+  reportLogs = reportLogs.filter(l => !(l.type === 'daegeun' && String(l.dgId) === String(dg.id)));
+  delete p.daegeun;
+  markPtEdited(p.id);
+}
+
 // 대근 시작·복귀 자동 처리 — checkAutoEnd() 맨 앞에서 호출 (같은 게이트 적용). 반환: { changed, msgs }
 function processDaegeun() {
   const res = { changed: false, msgs: [], warns: [] };
@@ -10039,7 +10359,8 @@ function processDaegeun() {
   patients.forEach(pt => {
     const dg = getDaegeun(pt);
     if(!dg) return;
-    if(pt.status === '종료') { dgFinish(pt, dg, '환자 종료로 대근 정리'); res.changed = true; return; }
+    if(pt.status === '종료') { dgFinish(pt, dg, '환자 종료로 ' + dgWord(dg) + ' 정리'); res.changed = true; return; }
+    if(isOuting(dg)) { processOuting(pt, dg, now, res); return; } // (26_12_18_04) 외출
 
     // ① 대근 시작: 원 간병인 마감(정산) → 대근 간병인 근무 시작
     if(dg.phase === 'reserved') {
@@ -12221,7 +12542,7 @@ function renderReport() {
           ${stBadge(p.status)}
           ${mc>0?`<span class="badge b-teal" style="font-size:10px">${mc}회 매칭</span>`:''}
           ${rc>0?`<span class="badge b-amber" style="font-size:10px">${rc}회 교체</span>`:''}
-          ${dgc>0?`<span class="badge" style="font-size:10px;background:var(--blue-lt);color:var(--blue)">${dgc}회 대근</span>`:''}
+          ${dgc>0?`<span class="badge" style="font-size:10px;background:var(--blue-lt);color:var(--blue)">${dgc}회 대근·외출</span>`:''}
           ${ec>0?`<span class="badge b-gray" style="font-size:10px">${ec}회 종료</span>`:''}
         </div>
       </div>
@@ -12229,7 +12550,7 @@ function renderReport() {
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
         ${isMatched?`<button class="btn btn-sm" style="font-size:11px" onclick="event.stopPropagation();selectRptPtType('${p.id}','matched')">📋 매칭보고</button>`:''}
         ${hasReplace?`<button class="btn btn-sm" style="font-size:11px;border-color:var(--amber);color:var(--amber)" onclick="event.stopPropagation();selectRptPtType('${p.id}','replace')">🔄 교체보고</button>`:''}
-        ${dgc>0?`<button class="btn btn-sm" style="font-size:11px;border-color:var(--blue);color:var(--blue)" onclick="event.stopPropagation();selectRptPtType('${p.id}','daegeun')">🔁 대근보고</button>`:''}
+        ${dgc>0?`<button class="btn btn-sm" style="font-size:11px;border-color:var(--blue);color:var(--blue)" onclick="event.stopPropagation();selectRptPtType('${p.id}','daegeun')">${isOuting(getDaegeunForReport(p))?'🚶 외출보고':'🔁 대근보고'}</button>`:''}
         ${isEnded?`<button class="btn btn-sm" style="font-size:11px" onclick="event.stopPropagation();selectRptPtType('${p.id}','ended')">✅ 종료보고</button>`:''}
       </div>
     </div>`;
@@ -12295,7 +12616,7 @@ function selectRptPtType(ptId, type) {
   const titleEl = document.getElementById('rpt-title-label');
   titleEl.textContent = type==='matched' ? `📋 제목: ${selRptPt.name} / ${selRptPt.hospital||''}`
     : type==='replace' ? `🔄 교체 보고: ${selRptPt.name}`
-    : type==='daegeun' ? `🔁 대근 보고: ${selRptPt.name}`
+    : type==='daegeun' ? `${isOuting(getDaegeunForReport(selRptPt))?'🚶 외출':'🔁 대근'} 보고: ${selRptPt.name}`
     : `✅ 종료 보고`;
   document.getElementById('rpt-preview').value = msg;
   document.getElementById('rpt-preview-card').style.display = '';
@@ -13321,7 +13642,7 @@ function renderReportLog() {
   const typeMap = {
     matched: {label:'매칭보고', cls:'b-teal'},
     replace: {label:'교체보고', cls:'b-amber'},
-    daegeun: {label:'대근보고', cls:'b-teal'},
+    daegeun: {label:'대근·외출보고', cls:'b-teal'},
     ended:   {label:'종료보고', cls:'b-gray'},
   };
   el.innerHTML = logs2.map(l=>{
@@ -15453,7 +15774,7 @@ function showCalDetail(dateStr, collectOnly) {
       if(isPreStartCancelHist(p, h)) return;
       swapEvents.push({ time: h.recruitTime||'', html:
         swapCardHtml(p.name, p.hospital, p.room, h.prevCg||'', h.newCg||'', h.remainDuration||'', h.recruitTime||'',
-          h.reason==='대근' ? '🔁 대근 시작' : (h.reason==='대근 복귀' ? '🔁 대근 복귀' : ''))
+          h.reason==='대근' ? '🔁 대근 시작' : (h.reason==='대근 복귀' ? '🔁 대근 복귀' : (h.reason==='외출' ? '🚶 외출' : (h.reason==='외출 복귀' ? '🚶 외출 복귀' : ''))))
       });
     });
   });
@@ -15462,10 +15783,10 @@ function showCalDetail(dateStr, collectOnly) {
     var dg = getDaegeun(p);
     if(!dg) return;
     if(dg.phase === 'reserved' && dg.startDate === dateStr) {
-      swapEvents.push({ time: dg.startTime||'', html: swapCardHtml(p.name, p.hospital, p.room, dg.origCgName, dg.subName, '대근 ' + dgDaysText(dg) + ' · ' + dg.returnDate + ' ' + (dg.returnTime||'') + ' 복귀 (예정)', dg.startTime||'', '🔁 대근 시작(예정)') });
+      swapEvents.push({ time: dg.startTime||'', html: swapCardHtml(p.name, p.hospital, p.room, dg.origCgName, isOuting(dg) ? '(외출)' : dg.subName, dgWord(dg) + ' ' + dgDaysText(dg) + ' · ' + dg.returnDate + ' ' + (dg.returnTime||'') + ' 복귀 (예정)', dg.startTime||'', dgIcon(dg) + ' ' + dgWord(dg) + ' 시작(예정)') });
     }
     if(dg.returnDate === dateStr) {
-      swapEvents.push({ time: dg.returnTime||'', html: swapCardHtml(p.name, p.hospital, p.room, dg.subName, dg.origCgName, '원 간병인 복귀 (예정)', dg.returnTime||'', '🔁 대근 복귀(예정)') });
+      swapEvents.push({ time: dg.returnTime||'', html: swapCardHtml(p.name, p.hospital, p.room, isOuting(dg) ? '(외출)' : dg.subName, dg.origCgName, isOuting(dg) ? '외출 복귀 (예정)' : '원 간병인 복귀 (예정)', dg.returnTime||'', dgIcon(dg) + ' ' + dgWord(dg) + ' 복귀(예정)') });
     }
   });
 
