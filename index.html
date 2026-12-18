@@ -1554,14 +1554,9 @@ select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%
     <div class="card-hd" style="margin-bottom:.875rem"><span class="dot"></span>⏰ 리마인드 알림 설정</div>
     <div class="g2">
       <div class="field">
-        <label>단톡방 발송 리마인드 간격</label>
+        <label>미구인 알림 (내일 시작인데 아직 미구인이면 전날 1번)</label>
         <select id="cfg-remind-interval">
-          <option value="5">5분</option>
-          <option value="10">10분</option>
-          <option value="15" selected>15분</option>
-          <option value="20">20분</option>
-          <option value="30">30분</option>
-          <option value="60">1시간</option>
+          <option value="15" selected>켜기</option>
           <option value="0">끄기</option>
         </select>
       </div>
@@ -2656,7 +2651,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_17_06';
+const APP_BUILD = '26_12_18_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -11605,7 +11600,7 @@ function loadSettings() {
   document.getElementById('cfg-bank-account').value = cfg.bankAccount||'';
   document.getElementById('cfg-bank-holder').value  = cfg.bankHolder||'';
   const ri = document.getElementById('cfg-remind-interval');
-  if(ri) ri.value = String(cfg.remindInterval ?? 15);
+  if(ri) ri.value = (parseInt(cfg.remindInterval ?? 15) > 0) ? '15' : '0'; // (26_12_18_01) 예전 간격값(5~60분)은 모두 '켜기'로 표시
   const id = document.getElementById('cfg-insurance-days');
   if(id) id.value = String(cfg.insuranceDays ?? 3);
   const im = document.getElementById('cfg-insurance-memo');
@@ -15869,16 +15864,7 @@ function checkAllRemind() {
     }
   });
 
-  // ② 급여 지급 알림
-  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')&&!hrLiveEndSupersededHist(c)).forEach(cg=>{
-    calcPayDates(cg).forEach(p=>{
-      if(p.date !== today) return;
-      const pt = patients.find(pt=>String(pt.id)===String(cg.patientId));
-      const ptName = pt ? ' ('+pt.name+')' : '';
-      if(p.isReserve) alerts.push('💰 '+cg.name+' '+p.label+' [주말·공휴일 조정] (원래 '+(p.payDate||p.endDate)+')');
-      else alerts.push('💰 '+cg.name+' '+p.label+' 지급일'+ptName);
-    });
-  });
+  // (26_12_18_01) 급여 지급일 알림은 뺐음 — 지급은 대시보드 캘린더에서 직접 관리
 
   if(alerts.length === 0) return;
 
@@ -15911,15 +15897,6 @@ function checkAllRemind() {
       if(diff===0) alertsHtml.push('■ <b>'+p.name+'</b> 오늘 간병 마감! ('+p.hospital+')');
       else if(diff===1) alertsHtml.push('■ <b>'+p.name+'</b> 내일 간병 마감 ('+p.endDate+')');
     }
-  });
-  caregivers.filter(c=>c.startDate&&(c.workStatus==='근무중'||c.workStatus==='종료')&&!hrLiveEndSupersededHist(c)).forEach(cg=>{
-    calcPayDates(cg).forEach(p=>{
-      if(p.date !== today) return;
-      const pt = patients.find(pt=>String(pt.id)===String(cg.patientId));
-      const ptName = pt ? ' (<b>'+pt.name+'</b>)' : '';
-      if(p.isReserve) alertsHtml.push('💰 <b>'+cg.name+'</b> '+p.label+' <span style="color:var(--amber)">[주말·공휴일 조정]</span> (원래 '+(p.payDate||p.endDate)+')');
-      else alertsHtml.push('💰 <b>'+cg.name+'</b> '+p.label+' 지급일'+ptName);
-    });
   });
 
   const popup = document.getElementById('remind-popup');
@@ -19428,7 +19405,8 @@ function startRemind() {
   if(remindTimer) clearInterval(remindTimer);
   if(insuranceTimer) clearInterval(insuranceTimer);
   const mins = parseInt(cfg.remindInterval ?? 15);
-  if(mins > 0) remindTimer = setInterval(fireRemind, mins * 60 * 1000);
+  // (26_12_18_01) 미구인 알림: 간격과 상관없이 10분마다 확인만 하고, 같은 환자는 하루 1번만 알림
+  if(mins > 0) { remindTimer = setInterval(fireRemind, 10 * 60 * 1000); setTimeout(fireRemind, 6000); }
   // 배상보험 체크 1시간마다
   // 보험 만료 체크 1시간마다
   insuranceTimer = setInterval(() => { try { migrateInsHistoryExpiry(); } catch(e) {} checkInsuranceExpiry(); }, 60 * 60 * 1000);
@@ -20160,36 +20138,54 @@ function fireRemind() {
     const sd = parseLocalDate(p.startDate); if(!sd) return true;
     sd.setHours(0,0,0,0);
     const diff = Math.round((sd - today) / 86400000);
-    return diff >= 0 && diff <= 2; // 시작일이 이미 지난 경우는 제외(매칭 실패 건으로 별도 처리), D-day~D-2만 알림
+    return diff === 1; // (26_12_18_01) 내일 시작인데 아직 미구인인 건만 (전날 알림)
   });
   if(!unrecruited.length) return;
-  const names=unrecruited.map(p=>p.name).join(', ');
+  // (26_12_18_01) 같은 환자는 하루 1번만 알림 — 이미 알린 환자는 빼고, 새로 생긴 건만 알림
+  const tKey = todayStr();
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('cnc_unrecruitRemind') || '{}') || {}; } catch(e) { done = {}; }
+  if(done.date !== tKey) done = { date: tKey, ids: [] };
+  const fresh = unrecruited.filter(p => !done.ids.includes(String(p.id)));
+  if(!fresh.length) return;
+  done.ids = done.ids.concat(fresh.map(p => String(p.id)));
+  try { localStorage.setItem('cnc_unrecruitRemind', JSON.stringify(done)); } catch(e) {}
+  const names=fresh.map(p=>p.name).join(', ');
   const popup=document.getElementById('remind-popup');
-  document.getElementById('remind-popup-body').innerHTML = `미구인 ${unrecruited.length}건: ${names}\n단톡방 발송을 확인해주세요!`;
+  document.getElementById('remind-popup-body').innerHTML = `내일 시작인데 아직 미구인 ${fresh.length}건: ${names}\n단톡방 발송을 확인해주세요!`;
   popup.style.display='block';
   if(cfg.sound !== false) playBeep();
   if(Notification.permission==='granted'){
-    new Notification('씨앤에이케어 리마인드',{body:`미구인 ${unrecruited.length}건 — ${names}`});
+    new Notification('씨앤에이케어 — 내일 시작 미구인',{body:`미구인 ${fresh.length}건 — ${names}`});
   }
 }
 
 // 간병인 입실(근무 시작) 임박 알림 — 시작 10분 전에 미리 알려줘서 사전 안내 문자를 보낼 수 있게 함
-const _remindedArrivalIds = new Set(); // 같은 건을 반복해서 알리지 않기 위한 세션 내 기록
+// (26_12_18_01) 같은 입실 건(간병인+시작일+시작시간)은 새로고침해도 다시 알리지 않도록 브라우저에 기록
+function _arrivalRemindKey(cg) { return String(cg.id) + '|' + cg.startDate + '|' + cg.startTime; }
+function _arrivalRemindLoad() {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem('cnc_arrivalReminded') || '[]') || []; } catch(e) { arr = []; }
+  const cut = toLocalDateStr(new Date(Date.now() - 2 * 86400000)); // 이틀 지난 기록은 정리
+  return arr.filter(k => (String(k).split('|')[1] || '') >= cut);
+}
 function checkUpcomingArrivals() {
   const now = new Date();
+  const reminded = new Set(_arrivalRemindLoad());
   const upcoming = caregivers.filter(cg => {
     if(cg.workStatus !== '대기중') return false;
     if(!cg.startDate || !cg.startTime) return false;
-    if(_remindedArrivalIds.has(String(cg.id))) return false;
+    if(reminded.has(_arrivalRemindKey(cg))) return false;
     const [h, m] = cg.startTime.split(':').map(Number);
     const startDt = parseLocalDate(cg.startDate);
     if(!startDt) return false;
     startDt.setHours(h, m, 0, 0);
     const diffMin = (startDt - now) / 60000;
-    return diffMin > 0 && diffMin <= 10; // 10분 이내로 임박한 경우만
+    return diffMin > 0 && diffMin <= 5; // (26_12_18_01) 5분 전에 1번
   });
   if(!upcoming.length) return;
-  upcoming.forEach(cg => _remindedArrivalIds.add(String(cg.id)));
+  upcoming.forEach(cg => reminded.add(_arrivalRemindKey(cg)));
+  try { localStorage.setItem('cnc_arrivalReminded', JSON.stringify([...reminded])); } catch(e) {}
 
   const lines = upcoming.map(cg => {
     const pt = cg.patientId ? patients.find(p=>String(p.id)===String(cg.patientId)) : null;
@@ -20198,7 +20194,7 @@ function checkUpcomingArrivals() {
   }).join('\n');
 
   const popup = document.getElementById('remind-popup');
-  document.getElementById('remind-popup-body').innerHTML = `🔔 입실 임박 (10분 이내)\n${lines}\n미리 안내 문자 보내주세요!`;
+  document.getElementById('remind-popup-body').innerHTML = `🔔 입실 임박 (5분 전)\n${lines}\n미리 안내 문자 보내주세요!`;
   popup.style.display = 'block';
   if(cfg.sound !== false) playBeep();
   if(Notification.permission === 'granted') {
@@ -20206,11 +20202,12 @@ function checkUpcomingArrivals() {
   }
 }
 
-// 배상보험 알림 (1시간마다 + 앱 시작 3초 후)
+// 배상보험 알림 (1시간마다 확인 + 앱 시작 3초 후, 단 알림은 아침 9시 이후 하루 1번 — 26_12_18_01)
 //  ① 가입전: 근무 시작일이 됐는데 아직 보험 가입 안 된 간병인 → 가입 신고 안내 (시작일로부터 14일까지만 — 예전 데이터 알림 폭탄 방지)
 //  ② 가입: 서비스 마감일이 다가오거나(설정의 "해지 사전 알림 일수") 지났는데 아직 만료처리 안 된 간병인 →
 //     보험 해지는 "서비스 마감일 + 1일"로 신고하라고 안내 (마감 후 7일까지 계속 알림)
 //     마감일이 없는(예전 방식으로 만료일만 입력한) 건은 기존처럼 보험 만료일 기준으로 알림
+const INS_ALERT_HOUR = 9; // (26_12_18_01) 배상보험 아침 알림 시각
 function insuranceAlertItems() {
   const days = parseInt(cfg.insuranceDays ?? 3);
   const tNum = insDayNum(todayStr());
@@ -20253,8 +20250,13 @@ function insuranceAlertItems() {
 }
 
 function checkInsuranceExpiry() {
+  // (26_12_18_01) 매일 아침 9시 이후 하루 1번만 알림 (이 기기에서 오늘 이미 띄웠으면 건너뜀)
+  //  아침에 알릴 게 없으면 '오늘 띄움'으로 기록하지 않아서, 낮에 새로 생기면 그때 1번 알림
+  if(new Date().getHours() < INS_ALERT_HOUR) return;
+  if(localStorage.getItem('cnc_insAlertDay') === todayStr()) return;
   const { join, end, gap } = insuranceAlertItems();
   if(!join.length && !end.length && !gap.length) return;
+  try { localStorage.setItem('cnc_insAlertDay', todayStr()); } catch(e) {}
   const parts = [];
   if(join.length) {
     parts.push('🟢 배상보험 가입 필요 (근무 시작)\n' + join.map(x =>
