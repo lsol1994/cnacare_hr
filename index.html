@@ -2042,6 +2042,7 @@ select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%
     </div>
     <div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px">
       <button class="btn btn-sm" id="paycert-box-delsel" style="color:var(--red)" onclick="payCertBoxDeleteMany('sel')" disabled>선택 삭제 (0개)</button>
+      <button class="btn btn-sm" id="paycert-box-dedup" onclick="payCertBoxDedup()" disabled>🧹 중복 정리 (0개)</button>
       <button class="btn btn-sm" id="paycert-box-delall" style="color:var(--red)" onclick="payCertBoxDeleteMany('all')">🗑 전체 삭제</button>
     </div>
     <div id="paycert-box-list" style="max-height:50vh;overflow-y:auto;margin-bottom:1rem"></div>
@@ -2778,7 +2779,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_18_05';
+const APP_BUILD = '26_12_18_06';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -22151,12 +22152,20 @@ function payCertSyncSaved() {
     if(!db) { _payCert.groups.forEach(function(g){ if(!payCertGroupPending(g) && !payCertGroupSkip(g)) g.saveState = 'offline'; }); payCertRenderSoon(); return; }
     var user = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) || null;
     var keepIds = {}, changed = false;
+    // (26_12_18_06) 중복 저장 막기 — 보관함에 이미 있는 이체(거래일·시각·계좌 끝6자리·금액 같음)는 다시 저장하지 않음
+    var exist = await payCertExistingSigs();
     for(var gi = 0; gi < _payCert.groups.length; gi++) {
       var g = _payCert.groups[gi];
       if(payCertGroupPending(g) || payCertGroupSkip(g)) continue; // 확인 필요·간병인 아님은 저장 안 함(예전에 저장됐으면 아래에서 지움)
       var id = await payCertGroupId(g);
+      if(g.savedId === id && g.saveState === 'saved') { keepIds[id] = 1; continue; }
+      var dupOf = payCertDupOf(g, id, exist);
+      if(dupOf.all) {
+        if(g.saveState !== 'dup') changed = true;
+        g.saveState = 'dup'; g.dupOf = dupOf.ids; g.savedId = null;
+        continue;
+      }
       keepIds[id] = 1;
-      if(g.savedId === id && g.saveState === 'saved') continue;
       var updates = {};
       try {
         var rs = g.rows.map(function(i){ return _payCert.rows[i]; });
@@ -22172,6 +22181,8 @@ function payCertSyncSaved() {
         updates['blob/' + id] = payCertB64(await payCertGroupBytes(g));
         // 이 건의 장들이 예전에 다른 묶음(id)으로 저장됐었다면 그 옛 건은 지움 (합쳐진 경우)
         rs.forEach(function(r){ if(r.savedId && r.savedId !== id) { updates['meta/' + r.savedId] = null; updates['blob/' + r.savedId] = null; } });
+        // (26_12_18_06) 이 건에 모두 들어있는 옛 보관 건(예: 따로 저장됐다가 이번에 합쳐진 것)은 지움
+        dupOf.covered.forEach(function(oid){ if(oid !== id) { updates['meta/' + oid] = null; updates['blob/' + oid] = null; } });
         g.saveState = 'saving';
         await db.ref(PAYCERT_DB).update(updates);
         rs.forEach(function(r){ r.savedId = id; });
@@ -22186,7 +22197,45 @@ function payCertSyncSaved() {
   }).catch(function(e){ console.warn('[이체확인증] 보관함 동기화 오류', e); });
   return _payCertSaveChain;
 }
+// (26_12_18_06) 이체 1건의 고유 서명 — 시각이 없는(직접 입력한) 건은 중복 판단에서 뺌
+function payCertRowSig(date, time, acc, amount) {
+  if(!date || !time || !(Number(amount) > 0)) return '';
+  return [date, time, payCertDigits(acc).slice(-6), Math.round(Number(amount))].join('|');
+}
+function payCertMetaSigs(x) {
+  return (x.rows || []).map(function(r){ return payCertRowSig(r.date || x.date, r.time, r.acc6, r.amount); });
+}
+// 보관함 전체 → { sig: [id...], byId: { id: [sig...] } }
+async function payCertExistingSigs() {
+  var out = { sig: {}, byId: {} };
+  try {
+    var v = (await db.ref(PAYCERT_DB + '/meta').once('value')).val() || {};
+    Object.keys(v).forEach(function(id){
+      var sigs = payCertMetaSigs(v[id] || {}); out.byId[id] = sigs;
+      sigs.forEach(function(sg){ if(sg) (out.sig[sg] = out.sig[sg] || []).push(id); });
+    });
+  } catch(e) { console.warn('[이체확인증] 보관함 중복 확인 실패 — 그냥 저장', e); }
+  return out;
+}
+// all: 이 묶음의 이체가 전부 다른 보관 건에 이미 있음 / covered: 이 묶음에 전부 포함되는 다른 보관 건(지워도 되는 옛 건)
+function payCertDupOf(g, id, exist) {
+  var own = {}; g.rows.forEach(function(i){ var r = _payCert.rows[i]; if(r.savedId) own[r.savedId] = 1; });
+  var sigs = g.rows.map(function(i){ var r = _payCert.rows[i]; return payCertRowSig(r.date, r.time, r.account, r.amount); });
+  var mine = {}; sigs.forEach(function(sg){ if(sg) mine[sg] = 1; });
+  var ids = {}, all = sigs.length > 0;
+  sigs.forEach(function(sg){
+    var hit = sg ? (exist.sig[sg] || []).filter(function(x){ return x !== id && !own[x]; }) : [];
+    if(!hit.length) all = false; else hit.forEach(function(x){ ids[x] = 1; });
+  });
+  var covered = [];
+  if(!all) Object.keys(ids).forEach(function(x){
+    var s2 = exist.byId[x] || [];
+    if(s2.length && s2.every(function(sg){ return sg && mine[sg]; })) covered.push(x);
+  });
+  return { all: all, ids: Object.keys(ids), covered: covered };
+}
 function payCertSaveBadge(g) {
+  if(g.saveState === 'dup') return '<span style="font-size:10px;color:var(--gray);font-weight:600">☁️ 이미 보관함에 있음 (중복 저장 안 함)</span>';
   if(g.saveState === 'saved') return '<span style="font-size:10px;color:var(--green);font-weight:600">☁️ 보관함 저장됨</span>';
   if(g.saveState === 'error') return '<span style="font-size:10px;color:var(--red);font-weight:600">⚠️ 보관함 저장 실패 — 창을 닫았다 다시 올려주세요</span>';
   if(g.saveState === 'offline') return '<span style="font-size:10px;color:var(--red);font-weight:600">⚠️ 서버 연결 안 됨 — 보관함에 저장 못 했어요</span>';
@@ -22244,6 +22293,7 @@ function renderPayCertBox() {
   var list = payCertBoxFiltered();
   var nSel = Object.keys(_payCertBox.sel).filter(function(k){ return _payCertBox.sel[k]; }).length;
   var sumAmt = list.reduce(function(t, x){ return t + (Number(x.amount) || 0); }, 0);
+  payCertBoxDedupBtn();
   document.getElementById('paycert-box-summary').innerHTML = '보관 <b>' + _payCertBox.list.length + '</b>건 · 표시 <b>' + list.length + '</b>건'
     + (list.length !== _payCertBox.list.length ? ' (합계 <b>' + sumAmt.toLocaleString('ko-KR') + '원</b>)' : '') + ' · 선택 <b style="color:var(--teal)">' + nSel + '</b>건';
   var zb = document.getElementById('paycert-box-zip'); if(zb) { zb.disabled = !nSel; zb.textContent = '선택 ZIP 다운로드 (' + nSel + '개)'; }
@@ -22539,6 +22589,45 @@ async function payCertBoxDeleteMany(mode) {
     renderPayCertBox(); payCertBoxLiveAll();
     toast(ids.length + '개 삭제했어요');
   } catch(e) { console.warn(e); toast('삭제하지 못했어요 — 일부만 지워졌을 수 있어요. 보관함을 다시 열어 확인해 주세요', true); }
+}
+
+// (26_12_18_06) 보관함 중복 정리 — 같은 이체(거래일·시각·계좌 끝6자리·금액)가 여러 건에 저장된 경우 하나만 남김
+// 남기는 순서: 이체가 많이 묶인 건(합쳐진 것) → 먼저 저장된 건. 이체가 전부 남긴 건에 들어있는 건만 지움
+function payCertBoxDupPlan(list) {
+  var keep = [], drop = [], covered = {};
+  list.slice().sort(function(a, b){ return ((b.rows || []).length - (a.rows || []).length) || ((a.savedAt || 0) - (b.savedAt || 0)) || String(a.id).localeCompare(String(b.id)); })
+    .forEach(function(x){
+      var sigs = payCertMetaSigs(x);
+      var isDup = sigs.length > 0 && sigs.every(function(sg){ return sg && covered[sg]; });
+      if(isDup) { drop.push(x); return; }
+      keep.push(x); sigs.forEach(function(sg){ if(sg) covered[sg] = 1; });
+    });
+  return { keep: keep, drop: drop };
+}
+function payCertBoxDedupBtn() {
+  var b = document.getElementById('paycert-box-dedup'); if(!b) return;
+  var n = payCertBoxDupPlan(_payCertBox.list).drop.length;
+  b.textContent = '🧹 중복 정리 (' + n + '개)'; b.disabled = !n;
+  b.style.color = n ? 'var(--orange, #d97706)' : '';
+}
+async function payCertBoxDedup() {
+  if(!db) { toast('서버 연결 후 다시 해주세요', true); return; }
+  var drop = payCertBoxDupPlan(_payCertBox.list).drop;
+  if(!drop.length) { toast('중복된 이체확인증이 없어요'); return; }
+  if(!confirm('같은 이체가 두 번 이상 저장된 이체확인증 ' + drop.length + '개를 지우고 하나씩만 남길까요?\n(남는 건 그대로 있어서 이체확인증이 없어지지는 않아요)')) return;
+  try {
+    toast('중복 정리 중...');
+    var ids = drop.map(function(x){ return x.id; });
+    for(var i = 0; i < ids.length; i += 100) {
+      var u = {};
+      ids.slice(i, i + 100).forEach(function(id){ u['meta/' + id] = null; u['blob/' + id] = null; });
+      await db.ref(PAYCERT_DB).update(u);
+    }
+    var gone = {}; ids.forEach(function(id){ gone[id] = 1; delete _payCertBox.sel[id]; delete _payCertBox.open[id]; });
+    _payCertBox.list = _payCertBox.list.filter(function(m){ return !gone[m.id]; });
+    renderPayCertBox(); payCertBoxLiveAll();
+    toast('중복 ' + ids.length + '개 정리했어요');
+  } catch(e) { console.warn(e); toast('정리하지 못했어요 — 일부만 지워졌을 수 있어요. 보관함을 다시 열어 확인해 주세요', true); }
 }
 
 // ─── 간병사실확인서 ───
