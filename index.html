@@ -118,7 +118,18 @@ aside{background:var(--surface);border-right:1px solid var(--border);padding:1.2
 #pt-modal-body .cg-swap-row{flex-direction:column;gap:4px}
 #pt-modal-body .cg-swap-row>*{flex:none !important}
 #pt-modal-body .cg-swap-row>.sp-arrow{transform:rotate(90deg);line-height:1;margin:2px 0}
-@media(max-width:600px){.pt-row .cg-swap-row>*{flex:none !important}.pt-row .cg-swap-row{flex-direction:column;gap:4px}.pt-row .cg-swap-row>.sp-arrow{transform:rotate(90deg);align-self:center}}
+@media(max-width:600px){
+  .cg-card{flex-wrap:wrap;row-gap:8px}
+  .cg-card>div:nth-child(2){flex:1 1 calc(100% - 60px) !important}
+  .cg-card>button{margin-left:44px}
+  .cg-card>button+button{margin-left:0}
+  .cal-actions .cal-payday{flex-basis:100%}
+  .cal-actions .cal-exp-btn{flex:1}
+  .pt-foot > div{display:grid !important;grid-template-columns:repeat(3,1fr);gap:6px !important}
+  .pt-foot .remind-row{grid-column:1/-1}
+  .pt-foot > div > .btn{padding:8px 4px;font-size:12px;justify-content:center;white-space:nowrap;margin:0}
+  .pick-menu{max-width:calc(100vw - 16px)}
+.pt-row .cg-swap-row>*{flex:none !important}.pt-row .cg-swap-row{flex-direction:column;gap:4px}.pt-row .cg-swap-row>.sp-arrow{transform:rotate(90deg);align-self:center}}
 .swap-pair{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
 .swap-pair .sp-box{flex:1 1 180px;min-width:0;border-radius:var(--rsm);padding:8px 12px;background:var(--surface);border:1px solid var(--border)}
 .swap-pair .sp-box.to{border:1.5px dashed currentColor}
@@ -3844,7 +3855,7 @@ function openPickMenu(btn, kind, id) {
   var same = was && was.dataset.kind===kind && was.dataset.id===String(id);
   closePickMenu(); if(same) return;
   var def = PICK_MENUS[kind] && PICK_MENUS[kind](id); if(!def) return;
-  var m = document.createElement('div'); m.className='pick-menu'; m.id='pick-menu'; m.dataset.kind=kind; m.dataset.id=String(id);
+  var m = document.createElement('div'); m.className='pick-menu'; m.id='pick-menu'; m.dataset.kind=kind; m.dataset.id=String(id); m.dataset.sy=String(window.scrollY||0);
   if(def.title) { var t=document.createElement('div'); t.className='pm-title'; t.textContent=def.title; m.appendChild(t); }
   def.items.forEach(function(x){
     if(x==='-') { var sp=document.createElement('div'); sp.className='pm-sep'; m.appendChild(sp); return; }
@@ -3855,7 +3866,8 @@ function openPickMenu(btn, kind, id) {
   m.addEventListener('click', function(e){ e.stopPropagation(); });
   document.body.appendChild(m);
   var r = btn.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
-  var top = r.bottom + 4; if(top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  var bottomGap = window.innerWidth <= 600 ? 72 : 8;
+  var top = r.bottom + 4; if(top + mh > window.innerHeight - bottomGap) top = Math.max(8, r.top - mh - 4);
   var left = Math.min(r.left, window.innerWidth - mw - 8);
   m.style.top = top + 'px'; m.style.left = Math.max(8, left) + 'px';
 }
@@ -3863,7 +3875,11 @@ document.addEventListener('click', function(e){
   closePickMenu();
   if(!(e.target.closest && e.target.closest('.cal-more-wrap'))) document.querySelectorAll('.cal-more-menu.open').forEach(function(x){ x.classList.remove('open'); });
 });
-window.addEventListener('scroll', closePickMenu, true);
+// 휴대폰은 누를 때 화면이 살짝 움직여도 scroll이 생겨서, 40px 넘게 움직였을 때만 닫음
+window.addEventListener('scroll', function(){
+  var m = document.getElementById('pick-menu'); if(!m) return;
+  if(Math.abs((window.scrollY||0) - Number(m.dataset.sy||0)) > 40) closePickMenu();
+}, true);
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') closePickMenu(); });
 
 // (26_12_18_03) 교체·대근 예정이면 "현재 간병인 → 교체 간병인"을 나란히 보여줌 (환자 칸·환자 상세 공통)
@@ -4573,7 +4589,7 @@ function ptRowHTML(p) {
       }
       const mcgName = mcg.name || '—';
       return `
-      <div style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px;margin-bottom:.6rem">
+      <div class="cg-card" style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px;margin-bottom:.6rem">
         <div style="width:32px;height:32px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;flex-shrink:0">${mcgName[0]}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:700;color:var(--green)">🔗 매칭 간병인: ${mcgName}${mcg.workStatus?` <span style="font-size:11px;font-weight:400;color:var(--gray)">· ${mcg.workStatus}</span>`:''}</div>
@@ -4733,7 +4749,7 @@ function openPatient(id) {
     ${cg ? `
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:8px">🔗 매칭 간병인${(p.recruitHistory && p.recruitHistory.length) ? ` <span style="font-weight:400;text-transform:none;color:var(--amber)">(교체됨 · 이전 담당: ${p.recruitHistory[p.recruitHistory.length-1].prevCg||'—'})</span>` : ''}</div>
-    <div class="cg-swap-row"><div style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
+    <div class="cg-swap-row"><div class="cg-card" style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
       <div style="width:36px;height:36px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;flex-shrink:0">${cg.name[0]}</div>
       <div style="flex:1">
         <div style="font-size:14px;font-weight:700;color:var(--black)">${cg.name} <span style="font-size:12px;font-weight:400;color:var(--gray)">${cg.age?cg.age+'세':''} ${cg.gender||''}</span>${(p.recruitHistory && p.recruitHistory.length) ? ` <span class="badge b-amber" style="font-size:10px">🔄 교체간병인</span>` : ''}</div>
@@ -14680,7 +14696,7 @@ function calCompactCards() {
     });
     // 실제 지급일은 버튼 줄 왼쪽으로
     Array.prototype.slice.call(card.children).forEach(function(ch){
-      if(ch.textContent && ch.textContent.indexOf('💳 실제 지급일:') === 0 && !ch.querySelector('button')) { ch.style.marginRight = 'auto'; ch.style.marginTop = '0'; bar.appendChild(ch); }
+      if(ch.textContent && ch.textContent.indexOf('💳 실제 지급일:') === 0 && !ch.querySelector('button')) { ch.style.marginRight = 'auto'; ch.style.marginTop = '0'; ch.classList.add('cal-payday'); bar.appendChild(ch); }
     });
     bar.appendChild(expBtn);
     if(menu.children.length) {
