@@ -85,6 +85,55 @@ aside{background:var(--surface);border-right:1px solid var(--border);padding:1.2
   border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;flex-shrink:0}
 .top-tab:hover{color:var(--black)}
 .top-tab.act{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
+/* (26_12_18_03) 선택 메뉴 · 오늘 카드 정리 · 교체 예정 표시 */
+.pick-menu{position:fixed;z-index:5000;min-width:230px;max-width:320px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(28,26,23,.18);padding:6px;display:flex;flex-direction:column}
+.pick-menu .pm-title{font-size:11px;font-weight:700;color:var(--gray);padding:6px 12px 4px}
+.pick-menu button{text-align:left;min-height:38px;padding:6px 12px;border:none;border-radius:6px;background:transparent;font-size:13px;cursor:pointer;color:var(--black);font-family:inherit;line-height:1.35}
+.pick-menu button:hover{background:var(--surface2)}
+.pick-menu button.pm-danger{color:var(--red);font-weight:700}
+.pick-menu .pm-sep{height:1px;background:var(--border);margin:4px 0}
+.pick-menu .pm-sub{display:block;font-size:11px;color:var(--gray);font-weight:400}
+.cal-card-c .cal-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:6px}
+.cal-card-c .cal-actions .cal-exp-btn{width:auto !important;margin-top:0 !important}
+.cal-more-wrap{position:relative;display:inline-flex}
+.cal-more-btn{min-width:34px;justify-content:center;font-weight:900;letter-spacing:1px}
+.cal-more-menu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(28,26,23,.18);padding:6px;flex-direction:column;gap:2px}
+.cal-more-menu.open{display:flex}
+.cal-more-menu .btn{width:100% !important;justify-content:flex-start !important;margin:0 !important;border:none !important;background:transparent !important;color:var(--black) !important}
+.cal-more-menu .btn:hover{background:var(--surface2) !important}
+#cal-day-header{display:flex !important;gap:6px;align-items:baseline;justify-content:flex-start;text-align:left !important;margin-bottom:.75rem !important}
+#cal-month-label{order:1;font-size:15px !important;font-weight:700;color:var(--black) !important;margin:0 !important}
+#cal-day-num{order:2;font-size:15px !important;font-weight:700 !important;line-height:1.3 !important}
+#cal-day-num:not(:empty)::after{content:'일'}
+#cal-day-label{order:3;font-size:13px !important;color:var(--gray) !important}
+.today-todo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
+.today-todo button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:13px;cursor:pointer;font-family:inherit;color:var(--black)}
+.today-todo button b{font-size:16px}
+.today-todo button.on{border-color:currentColor}
+.cg-swap-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.cg-swap-row>:first-child{flex:1 1 260px;min-width:0;margin-bottom:0 !important}
+.cg-swap-row>.sp-arrow{align-self:center;font-size:20px;font-weight:900}
+.cg-swap-row>.sp-to{flex:1 1 220px;min-width:0;border:1.5px dashed;border-radius:var(--rsm);padding:8px 12px;background:var(--surface)}
+.pt-row .cg-swap-row{margin-bottom:.5rem}
+#pt-modal-body .cg-swap-row{flex-direction:column;gap:4px}
+#pt-modal-body .cg-swap-row>*{flex:none !important}
+#pt-modal-body .cg-swap-row>.sp-arrow{transform:rotate(90deg);line-height:1;margin:2px 0}
+@media(max-width:600px){.pt-row .cg-swap-row>*{flex:none !important}.pt-row .cg-swap-row{flex-direction:column;gap:4px}.pt-row .cg-swap-row>.sp-arrow{transform:rotate(90deg);align-self:center}}
+.swap-pair{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.swap-pair .sp-box{flex:1 1 180px;min-width:0;border-radius:var(--rsm);padding:8px 12px;background:var(--surface);border:1px solid var(--border)}
+.swap-pair .sp-box.to{border:1.5px dashed currentColor}
+.swap-pair .sp-lbl{font-size:10px;font-weight:700;color:var(--gray);margin-bottom:2px}
+.swap-pair .sp-name{font-size:14px;font-weight:700;color:var(--black)}
+.swap-pair .sp-note{font-size:11px;color:var(--gray);margin-top:2px}
+.swap-pair .sp-arrow{align-self:center;font-size:18px;font-weight:900}
+.pt-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin-bottom:.875rem}
+.pt-kv>div{display:flex;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--border);min-width:0}
+.pt-kv .k{width:64px;flex:none;color:var(--gray)}
+.pt-kv .v{font-weight:600;min-width:0;word-break:keep-all}
+@media(max-width:600px){.pt-kv{grid-template-columns:1fr}}
+.pt-status-seg{display:inline-flex;padding:3px;border-radius:9px;background:var(--surface2);gap:3px;margin-bottom:.875rem}
+.pt-status-seg .btn{border:none !important;background:transparent !important;color:var(--gray) !important}
+.pt-status-seg .btn.btn-teal{background:var(--surface) !important;color:var(--teal) !important;font-weight:700;box-shadow:0 1px 3px rgba(28,26,23,.12)}
 /* (26_12_18_02) 화면 안 하위 탭 공통 */
 .sub-tab.act{color:var(--teal) !important;border-bottom-color:var(--teal) !important}
 #admin-tools>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 18px;font-size:14px;font-weight:700;background:var(--surface2);border-radius:var(--r)}
@@ -748,6 +797,8 @@ select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%
     <div class="item"><span class="n" id="d-matched" style="color:var(--green)">0</span><span class="l">매칭완료</span></div>
     <div class="item"><span class="n" id="d-sent" style="color:var(--gray)">0</span><span class="l">총 발송</span></div>
   </div>
+  <!-- (26_12_18_03) 오늘 처리할 일 -->
+  <div class="today-todo" id="today-todo"></div>
 
   <!-- 최근 등록 환자 자리 → 캘린더(일정 조회)로 교체 -->
   <div class="card">
@@ -2716,7 +2767,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_18_02';
+const APP_BUILD = '26_12_18_03';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -3757,6 +3808,109 @@ function showDocs(t) {
 }
 // (26_12_18_02) 블랙리스트 화면의 간병인 탭 → 간병인 화면의 해당 탭으로
 function goCgTab(t) { showPage('caregiver'); switchCgMainTab(t); }
+// (26_12_18_03) 선택 메뉴 — 버튼을 누르면 바로 아래에 고를 수 있는 목록을 띄움 (기능 함수는 기존 그대로 호출)
+var PICK_MENUS = {
+  swap: function(id){ return { title:'교체 방법 선택', items:[
+    ['🔀 맞교체<span class="pm-sub">같은 시각에 바로 교대</span>', "openDirectSwap('"+id+"')"],
+    ['⏱️ 교체(시차)<span class="pm-sub">퇴실·입실 시각이 다를 때</span>', "openGapSwap('"+id+"')"],
+    ['🔁 대근<span class="pm-sub">잠깐 다른 간병인 · 원 간병인 복귀</span>', "openDaegeun('"+id+"')"] ]}; },
+  onsite: function(id){ return { title:'현장 취소 (도착 후 취소)', items:[
+    ['🚫 환자 + 간병인 모두 종료', "confirmOnsiteCancel('"+id+"')"],
+    ['🚫 간병인만 종료<span class="pm-sub">환자는 모집중으로 다시 구인</span>', "confirmOnsiteCancelReassign('"+id+"')"] ]}; },
+  resvmsg: function(id){ return { title:'안내 문자', items:[
+    ['📋 매칭 안내 문자', "showReservedMatchMessage('"+id+"')"],
+    ['📋 입실 안내 문자', "showReservedArrivalNotice('"+id+"')"],
+    ['📋 환자 안내 문자', "showReservedPatientMatchMsg('"+id+"')"] ]}; },
+  pendmsg: function(id){ return { title:'교체 간병인 안내 문자', items:[
+    ['📋 매칭 안내 문자', "showPendingMatchMessage('"+id+"')"],
+    ['📋 입실 안내 문자', "showPendingArrivalNotice('"+id+"')"],
+    ['📋 환자 안내 문자', "showPendingPatientMatchMsg('"+id+"')"] ]}; },
+  ptmore: function(id){
+    var p = patients.find(function(x){ return String(x.id)===String(id); });
+    var it = [];
+    if(p && p.status==='종료' && !reEntryNextPt(p)) it.push(['🔁 재입실', "openReEntry('"+id+"')"]);
+    if(p && p.status!=='종료') {
+      it.push(['🚫 현장 취소 — 환자 + 간병인 모두 종료', "confirmOnsiteCancel('"+id+"')"]);
+      it.push(['🚫 현장 취소 — 간병인만 종료<span class="pm-sub">환자는 모집중으로 다시 구인</span>', "confirmOnsiteCancelReassign('"+id+"')"]);
+    }
+    it.push('-');
+    it.push(['🗑 환자 삭제', "deletePatient('"+id+"')", 'danger']);
+    return { title:'더보기', items: it };
+  }
+};
+function closePickMenu() { var m=document.getElementById('pick-menu'); if(m) m.remove(); }
+function openPickMenu(btn, kind, id) {
+  var was = document.getElementById('pick-menu');
+  var same = was && was.dataset.kind===kind && was.dataset.id===String(id);
+  closePickMenu(); if(same) return;
+  var def = PICK_MENUS[kind] && PICK_MENUS[kind](id); if(!def) return;
+  var m = document.createElement('div'); m.className='pick-menu'; m.id='pick-menu'; m.dataset.kind=kind; m.dataset.id=String(id);
+  if(def.title) { var t=document.createElement('div'); t.className='pm-title'; t.textContent=def.title; m.appendChild(t); }
+  def.items.forEach(function(x){
+    if(x==='-') { var sp=document.createElement('div'); sp.className='pm-sep'; m.appendChild(sp); return; }
+    var b=document.createElement('button'); b.type='button'; b.innerHTML=x[0]; if(x[2]==='danger') b.className='pm-danger';
+    b.addEventListener('click', function(e){ e.stopPropagation(); closePickMenu(); (new Function(x[1]))(); });
+    m.appendChild(b);
+  });
+  m.addEventListener('click', function(e){ e.stopPropagation(); });
+  document.body.appendChild(m);
+  var r = btn.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  var top = r.bottom + 4; if(top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  var left = Math.min(r.left, window.innerWidth - mw - 8);
+  m.style.top = top + 'px'; m.style.left = Math.max(8, left) + 'px';
+}
+document.addEventListener('click', function(e){
+  closePickMenu();
+  if(!(e.target.closest && e.target.closest('.cal-more-wrap'))) document.querySelectorAll('.cal-more-menu.open').forEach(function(x){ x.classList.remove('open'); });
+});
+window.addEventListener('scroll', closePickMenu, true);
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closePickMenu(); });
+
+// (26_12_18_03) 교체·대근 예정이면 "현재 간병인 → 교체 간병인"을 나란히 보여줌 (환자 칸·환자 상세 공통)
+function ptSwapInfo(p) {
+  if(!p) return null;
+  var dg = getDaegeun(p);
+  if(dg) {
+    var act = dg.phase==='active';
+    return { kind: act ? '🔁 대근 중' : '🔁 대근 예정', color:'var(--blue)',
+      fromLbl: '원 간병인', fromName: dg.origCgName||'—',
+      fromNote: act ? '쉬는 중 · ' + (dg.returnDate||'') + ' ' + (dg.returnTime||'') + ' 복귀' : (dg.startDate||'') + ' ' + (dg.startTime||'') + ' 부터 쉼 · ' + (dg.returnDate||'') + ' 복귀',
+      toLbl: '대근 간병인', toName: dg.subName||'—',
+      toNote: (dg.startDate||'') + ' ' + (dg.startTime||'') + ' ~ ' + (dg.returnDate||'') + ' ' + (dg.returnTime||'') };
+  }
+  var cg = caregivers.find(function(c){ return String(c.patientId)===String(p.id); });
+  if(p.status==='매칭완료' && p.recruitInfo && cg) {
+    var ri = p.recruitInfo, rep = p.pendingReplacement;
+    var kind = ri.reason==='맞교체(예약)' ? '🔀 맞교체 예정' : (ri.reason==='교체(시차)' ? '⏱️ 교체(시차) 예정' : '🔜 예정 교체');
+    var outWhen = ri.reason==='교체(시차)' ? ((cg.endDate||'') + ' ' + (cg.endTime||'')) : ((ri.startDate||'') + ' ' + (ri.startTime||''));
+    var inWhen = (ri.startDate||'') + ' ' + (ri.startTime||'');
+    return { kind: kind, color:'var(--amber)',
+      fromLbl: '현재 간병인', fromName: cg.name, fromNote: (cg.phone ? formatPhone(cg.phone) + ' · ' : '') + outWhen.trim() + ' 퇴실',
+      toLbl: '교체 간병인', toName: rep ? rep.name : '미정 (구인중)', toMissing: !rep,
+      toNote: (rep && rep.phone ? formatPhone(rep.phone) + ' · ' : '') + inWhen.trim() + ' 입실' };
+  }
+  return null;
+}
+function ptSwapToHtml(p) {
+  var x = ptSwapInfo(p); if(!x) return '';
+  return '<div class="sp-arrow" style="color:' + x.color + '">→</div>'
+    + '<div class="sp-to" style="border-color:' + x.color + '">'
+    + '<div style="font-size:11px;font-weight:700;color:' + x.color + '">' + x.kind + ' · ' + x.toLbl + '</div>'
+    + '<div style="font-size:14px;font-weight:700;color:' + (x.toMissing ? 'var(--red)' : 'var(--black)') + ';margin-top:2px">' + x.toName + '</div>'
+    + '<div style="font-size:11px;color:var(--gray);margin-top:2px">' + x.toNote + '</div>'
+    + '<div style="font-size:11px;color:var(--gray)">' + x.fromName + ' ' + (x.fromNote.indexOf('퇴실')>=0 ? x.fromNote.replace(/^.*· /,'') : x.fromNote) + '</div>'
+    + '</div>';
+}
+function ptSwapPairHtml(p) {
+  var x = ptSwapInfo(p); if(!x) return '';
+  return '<div style="color:' + x.color + '">'
+    + '<div style="font-size:11px;font-weight:700;color:' + x.color + ';margin-top:6px">' + x.kind + '</div>'
+    + '<div class="swap-pair">'
+    + '<div class="sp-box"><div class="sp-lbl">' + x.fromLbl + '</div><div class="sp-name">' + x.fromName + '</div><div class="sp-note">' + x.fromNote + '</div></div>'
+    + '<div class="sp-arrow">→</div>'
+    + '<div class="sp-box to"><div class="sp-lbl">' + x.toLbl + '</div><div class="sp-name"' + (x.toMissing ? ' style="color:var(--red)"' : '') + '>' + x.toName + '</div><div class="sp-note">' + x.toNote + '</div></div>'
+    + '</div></div>';
+}
 function showPage(name, fromHistory) {
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('act'));
   document.querySelectorAll('.aside-btn').forEach(b=>b.classList.remove('act'));
@@ -3781,6 +3935,10 @@ function showPage(name, fromHistory) {
   }
 }
 
+(function(){
+  var _rc = renderCalendar;
+  renderCalendar = function(){ var r = _rc.apply(this, arguments); try { calCompactCards(); } catch(e) { console.error('calCompactCards', e); } return r; };
+})();
 function closeOverlay(id, e) {
   if(e && e.target!==document.getElementById(id)) return;
   document.getElementById(id).classList.remove('open');
@@ -4388,7 +4546,7 @@ function ptRowHTML(p) {
       })()}
       <span style="color:var(--gray);font-size:11px">(${p.duration||'기간미정'})</span>
     </div>
-    ${(()=>{
+    <div class="cg-swap-row">${(()=>{
       // (26_10_02_01) 간병인 카드의 "매칭 환자"처럼 환자 카드에도 현재 매칭 간병인 표시
       // 조회 기준은 환자 상세(openPatient)와 동일: patientId로 실시간 연결된 간병인
       const mcg = caregivers.find(c=>String(c.patientId)===String(p.id));
@@ -4423,7 +4581,7 @@ function ptRowHTML(p) {
         </div>
         <button class="btn btn-sm" style="border-color:var(--green);color:var(--green);flex-shrink:0" onclick="showPage('caregiver');setTimeout(()=>openCgDetail('${mcg.id}'),100)">간병인 상세 →</button>
       </div>`;
-    })()}
+    })()}${ptSwapToHtml(p)}</div>
     <div class="pt-foot">
       <span class="pt-pay">${pay}</span>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -4434,12 +4592,10 @@ function ptRowHTML(p) {
         </div>
         ${(ptDisplayTab(p)==='모집중' && !p.reservedCgId && !p.pendingReplacement && !caregivers.some(c=>String(c.patientId)===String(p.id)))?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openReserveCg('${p.id}')">📅 간병인 예약</button>`:''}
         ${(p.status==='매칭완료' && !p.reservedCgId)?`<button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openExtendPatient('${p.id}')">📅 연장</button>`:''}
-        ${(p.status==='매칭완료' && !p.recruitInfo && !p.reservedCgId && !getDaegeun(p))?`<button class="btn btn-sm" style="border-color:var(--green);color:var(--green)" onclick="openDirectSwap('${p.id}')">🔀 맞교체</button><button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="openGapSwap('${p.id}')">⏱️ 교체(시차)</button><button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="openDaegeun('${p.id}')">🔁 대근</button>`:''}
+        ${(p.status==='매칭완료' && !p.recruitInfo && !p.reservedCgId && !getDaegeun(p))?`<button class="btn btn-sm" style="border-color:var(--green);color:var(--green)" onclick="event.stopPropagation();openPickMenu(this,'swap','${p.id}')">🔀 교체 ▾</button>`:''}
         ${getDaegeun(p)?`<button class="btn btn-sm" style="border-color:var(--blue);color:#fff;background:var(--blue)" onclick="openPatient('${p.id}')">🔁 ${getDaegeun(p).phase==='active'?'대근중':'대근예정'} · ${getDaegeun(p).returnDate.slice(5)} 복귀</button>`:''}
         ${(p.pay && p.status!=='종료')?`<button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="openPayChangeModal('${p.id}','','card')">📈 일급 변경${getPtPayChanges(p).length?' <span style="font-size:10px">('+getPtPayChanges(p).length+')</span>':''}</button>`:''}
-        <button class="btn btn-sm" onclick="doCopy(stripExtraPosts(patients.find(x=>String(x.id)==='${p.id}')?._editedPost) || buildPost(patients.find(x=>String(x.id)==='${p.id}')))">
-          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>복사
-        </button>
+        ${(p.status!=='종료' && caregivers.some(c=>String(c.patientId)===String(p.id)))?`<button class="btn btn-sm" style="border-color:var(--amber);color:var(--amber)" onclick="event.stopPropagation();openPickMenu(this,'onsite','${p.id}')">🚫 현장 취소 ▾</button>`:''}
         <button class="btn btn-sm" onclick="openPatient('${p.id}')">상세</button>
         ${(p.status==='종료' && !reEntryNextPt(p)) ? `<button class="btn btn-sm" style="border-color:#5E35B1;color:#5E35B1" onclick="openReEntry('${p.id}')">🔁 재입실</button>` : ''}
       </div>
@@ -4556,41 +4712,38 @@ function openPatient(id) {
   const ptCgHistOthers = ptCgHist.filter(x => !(cg && String(x.cg.id)===String(cg.id) && x.startDate===cg.startDate));
   const pLogs=logs.filter(l=>String(l.patientId)===String(p.id));
   document.getElementById('pt-modal-body').innerHTML=`
-    <div class="g2" style="margin-bottom:.875rem">
-      ${[['이름',p.name],['나이/성별',(p.age||'—')+'세 '+p.gender],
+    <div class="pt-kv">
+      ${[['나이/성별',(p.age||'—')+'세 '+p.gender],
          ['병원',p.hospital],['가까운 역',p.station||'—'],
          ['시작일',p.startDate+' '+p.startTime],
          ['병증',p.diagnosis],['수술',p.surgery],
-         ['기간',p.duration],['시급',p.pay?(getPtPayChanges(p).length?Number(p.pay).toLocaleString()+'원 → '+Number(ptPayNow(p)).toLocaleString()+'원':Number(p.pay).toLocaleString()+'원'):'협의'],
+         ['기간',p.duration],['일급',p.pay?(getPtPayChanges(p).length?Number(p.pay).toLocaleString()+'원 → '+Number(ptPayNow(p)).toLocaleString()+'원':Number(p.pay).toLocaleString()+'원'):'협의'],
          ...(p.commute ? [['근무형태','🕘 출퇴근 '+(p.commuteIn||'')+'~'+(p.commuteOut||'')]] : [])
-      ].map(([k,v])=>`<div style="background:var(--surface2);border-radius:var(--rsm);padding:8px 10px">
-        <div style="font-size:10px;color:var(--gray);text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px">${k}</div>
-        <div style="font-size:13px;font-weight:600">${v||'—'}</div>
-      </div>`).join('')}
+      ].map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v||'—'}</span></div>`).join('')}
     </div>
     ${p.request?`<div style="font-size:12px;color:var(--gray);margin-bottom:.875rem">📌 요청: ${p.request}</div>`:''}
     ${reEntryLinkHtml(p)}
     ${renderPtPayChangeSection(p)}
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:6px">상태 변경</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.875rem">
+    <div class="pt-status-seg">
       ${['모집중','매칭완료','종료'].map(s=>
         `<button class="btn btn-sm ${p.status===s?'btn-teal':''}" onclick="changeStatus('${p.id}','${s}')">${s}</button>`).join('')}
     </div>
     ${cg ? `
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:8px">🔗 매칭 간병인${(p.recruitHistory && p.recruitHistory.length) ? ` <span style="font-weight:400;text-transform:none;color:var(--amber)">(교체됨 · 이전 담당: ${p.recruitHistory[p.recruitHistory.length-1].prevCg||'—'})</span>` : ''}</div>
-    <div style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
+    <div class="cg-swap-row"><div style="background:var(--green-lt);border:1px solid rgba(45,138,78,.2);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
       <div style="width:36px;height:36px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;flex-shrink:0">${cg.name[0]}</div>
       <div style="flex:1">
         <div style="font-size:14px;font-weight:700;color:var(--black)">${cg.name} <span style="font-size:12px;font-weight:400;color:var(--gray)">${cg.age?cg.age+'세':''} ${cg.gender||''}</span>${(p.recruitHistory && p.recruitHistory.length) ? ` <span class="badge b-amber" style="font-size:10px">🔄 교체간병인</span>` : ''}</div>
         <div style="font-size:12px;color:var(--gray);margin-top:2px">${formatPhone(cg.phone)||''} ${cg.specialty?'· '+cg.specialty:''}</div>
       </div>
+      <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="showPatientMatchMsgCurrent('${p.id}')">📋 안내 문자</button>
       <button class="btn btn-sm" style="border-color:var(--green);color:var(--green)" onclick="closeOverlay('pt-overlay');showPage('caregiver');setTimeout(()=>openCgDetail('${cg.id}'),100)">
         간병인 상세 →
       </button>
-    </div>
-    <button class="btn btn-sm" style="width:100%;justify-content:center;margin-top:6px;border-color:var(--teal);color:var(--teal)" onclick="showPatientMatchMsgCurrent('${p.id}')">📋 환자 안내 문자</button>` : lastCg ? `
+    </div>${ptSwapToHtml(p)}</div>` : lastCg ? `
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:8px">🔗 마지막 담당 간병인 <span style="font-weight:400;text-transform:none">${lastCgSource==='earlyEnd' ? '(중도종료됨)' : lastCgSource==='cancelled' ? '(시작 전 취소)' : '(이후 다른 환자로 이동, 과거 이력)'}</span></div>
     <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
@@ -4617,9 +4770,7 @@ function openPatient(id) {
         <div style="font-size:12px;color:var(--gray);margin-top:2px">현재 ${curPt?curPt.name+' 간병중':'간병중'}${rcg.endDate?` · ${rcg.endDate} ${rcg.endTime||''} 마감 후 자동 인계`:''}</div>
         ${warn?`<div style="font-size:11px;color:var(--red);margin-top:4px">⚠️ ${warn}</div>`:''}
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="showReservedMatchMessage('${rcg.id}')">📋 매칭 안내 문자</button>
-          <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="showReservedArrivalNotice('${rcg.id}')">📋 입실 안내 문자</button>
-          <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="showReservedPatientMatchMsg('${rcg.id}')">📋 환자 안내 문자</button>
+          <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="event.stopPropagation();openPickMenu(this,'resvmsg','${rcg.id}')">📋 안내 문자 ▾</button>
           <button class="btn btn-sm" style="border-color:var(--blue);color:var(--blue)" onclick="closeOverlay('pt-overlay');showPage('caregiver');setTimeout(()=>openCgDetail('${rcg.id}'),100)">간병인 상세 →</button>
           <button class="btn btn-sm" style="border-color:var(--red);color:var(--red)" onclick="cancelReservation('${p.id}')">예약 취소</button>
         </div>
@@ -4638,12 +4789,7 @@ function openPatient(id) {
     ${getDaegeun(p) ? (function(dg){ return `
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--blue);margin-bottom:8px">🔁 ${dg.phase==='active'?'대근 진행중':'대근 예정'}</div>
-    <div style="background:var(--blue-lt);border-radius:var(--rsm);padding:10px 14px;margin-bottom:8px;font-size:12px;line-height:1.7">
-      원 간병인: <b>${dg.origCgName||''}</b>${dg.phase==='active'?' (복귀 대기)':''}<br>
-      대근 간병인: <b>${dg.subName||''}</b>${dg.phase==='active'?' (근무중)':''}<br>
-      대근 기간: <b>${dg.startDate} ${dg.startTime||''} ~ ${dg.returnDate} ${dg.returnTime||''}</b> (${dgDaysText(dg)})<br>
-      <span style="color:var(--gray)">복귀 시각에 원 간병인이 새 근무건으로 자동 복귀해요</span>
-    </div>
+    <div style="font-size:11px;color:var(--gray);margin:0 0 8px">대근 ${dgDaysText(dg)} · 복귀 시각에 원 간병인이 새 근무건으로 자동 복귀해요</div>
     <div style="display:flex;gap:6px;margin-bottom:8px">
       ${dg.phase==='active'
         ? `<button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDaegeun('${p.id}')">🕐 복귀일 변경</button><button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--blue);color:var(--blue)" onclick="daegeunReturnNow('${p.id}')">⏪ 지금 복귀</button>`
@@ -4652,11 +4798,7 @@ function openPatient(id) {
     ${p.status==='매칭완료' && p.recruitInfo ? `
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--amber);margin-bottom:8px">${p.recruitInfo.reason==='맞교체(예약)'?'🔀 맞교체 예정':(p.recruitInfo.reason==='교체(시차)'?'⏱️ 교체(시차) 예정':'🔜 연장 후 예약 교체 진행중')}</div>
-    <div style="background:var(--amber-lt);border-radius:var(--rsm);padding:10px 14px;margin-bottom:8px;font-size:12px;color:#92400e">
-      ${p.recruitInfo.reason==='교체(시차)' ? `기존 간병인 퇴실 예정: <b>${cg?cg.endDate:''} ${cg?(cg.endTime||''):''}</b><br>` : ''}
-      새 간병인 ${p.recruitInfo.reason==='교체(시차)'?'입실':'시작'} 예정일: <b>${p.recruitInfo.startDate||'—'} ${p.recruitInfo.startTime||''}</b><br>
-      (기존 간병인 근무 종료 후 자동으로 교체돼요)
-    </div>
+    <div style="font-size:11px;color:var(--gray);margin:0 0 8px">기존 간병인 근무가 끝나면 자동으로 교체돼요</div>
     ${p.recruitInfo.reason==='맞교체(예약)' ? `
     <div style="display:flex;gap:6px;margin-bottom:8px">
       <button class="btn btn-sm" style="flex:1;justify-content:center" onclick="openDirectSwap('${p.id}')">🕐 맞교체 일정 변경</button>
@@ -4668,25 +4810,17 @@ function openPatient(id) {
       <button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--red);color:var(--red)" onclick="cancelGapSwap('${p.id}')">✕ 교체(시차) 취소</button>
     </div>` : ''}
     ${p.pendingReplacement ? `
-    <div style="background:var(--green-lt);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:12px">
-      <div style="flex:1">
-        <div style="font-size:13px;font-weight:700">🔜 ${p.pendingReplacement.name} <span style="font-size:11px;font-weight:400;color:var(--gray)">${p.pendingReplacement.age?p.pendingReplacement.age+'세':''} ${p.pendingReplacement.gender||''}</span></div>
-        <div style="font-size:11px;color:var(--gray);margin-top:2px">${formatPhone(p.pendingReplacement.phone)||''}</div>
-      </div>
-      ${p.recruitInfo.reason==='교체(시차)' ? '' : `<button class="btn btn-sm" onclick="openReplacementForm('${p.id}')">수정</button>`}
-    </div>
-    <div style="display:flex;gap:6px;margin-top:6px">
-      <button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--blue);color:var(--blue)" onclick="showPendingMatchMessage('${p.id}')">📋 매칭 안내 문자</button>
-      <button class="btn btn-sm" style="flex:1;justify-content:center;border-color:var(--teal);color:var(--teal)" onclick="showPendingArrivalNotice('${p.id}')">📋 입실 안내 문자</button>
-    </div>
-    <button class="btn btn-sm" style="width:100%;justify-content:center;margin-top:6px;border-color:var(--teal);color:var(--teal)" onclick="showPendingPatientMatchMsg('${p.id}')">📋 환자 안내 문자</button>` : (p.recruitInfo.reason==='교체(시차)' ? '' : `
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${p.recruitInfo.reason==='교체(시차)' ? '' : `<button class="btn btn-sm" onclick="openReplacementForm('${p.id}')">✏️ 교체 간병인 수정</button>`}
+      <button class="btn btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="event.stopPropagation();openPickMenu(this,'pendmsg','${p.id}')">📋 교체 간병인 안내 문자 ▾</button>
+    </div>` : (p.recruitInfo.reason==='교체(시차)' ? '' : `
     <button class="btn btn-teal btn-sm" onclick="openReplacementForm('${p.id}')">🔜 예정 교체 간병인 등록</button>`)}
     ` : ''}
     <div class="hr"></div>
-    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--gray);margin-bottom:6px">발송 기록 (${pLogs.length}건)</div>
-    <div style="max-height:140px;overflow-y:auto;font-size:12px">
+    <details><summary style="font-size:12px;font-weight:700;color:var(--gray);cursor:pointer">발송 기록 (${pLogs.length}건)</summary>
+    <div style="max-height:140px;overflow-y:auto;font-size:12px;margin-top:6px">
       ${pLogs.length?pLogs.map(l=>`<div style="padding:5px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><span>${l.room}</span><span style="font-family:var(--mono);color:var(--gray)">${l.time}</span></div>`).join(''):'<span style="color:var(--gray)">없음</span>'}
-    </div>
+    </div></details>
     ${p.recruitHistory && p.recruitHistory.length ? `
     <div class="hr"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
@@ -4714,12 +4848,9 @@ function openPatient(id) {
       <button class="btn btn-teal btn-sm" onclick="editPatient('${p.id}')">
         <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>환자 수정
       </button>
-      <button class="btn btn-sm" onclick="openCaregiverModal('${p.id}')">간병인 등록</button>
-      ${(p.status==='종료' && !reEntryNextPt(p)) ? `<button class="btn btn-sm" style="border-color:#5E35B1;color:#5E35B1" onclick="openReEntry('${p.id}')">🔁 재입실</button>` : ''}
-      <button class="btn btn-sm" style="border-color:var(--amber);color:var(--amber)" onclick="confirmOnsiteCancel('${p.id}')">🚫 현장 취소</button>
-      <button class="btn btn-sm" style="border-color:var(--amber);color:var(--amber)" onclick="confirmOnsiteCancelReassign('${p.id}')">🚫 현장 취소(간병인만)</button>
       <button class="btn btn-sm" onclick="doCopy(stripExtraPosts(patients.find(x=>String(x.id)==='${p.id}')?._editedPost) || buildPost(patients.find(x=>String(x.id)==='${p.id}')));closeOverlay('pt-overlay')">공고 복사</button>
-      <button class="btn btn-red btn-sm" onclick="deletePatient('${p.id}')">환자 삭제</button>
+      <button class="btn btn-sm" onclick="openCaregiverModal('${p.id}')">간병인 등록</button>
+      <button class="btn btn-sm" onclick="event.stopPropagation();openPickMenu(this,'ptmore','${p.id}')">더보기 ▾</button>
     </div>
     <div class="hr"></div>
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--teal);margin-bottom:6px">📝 메모</div>
@@ -13778,13 +13909,13 @@ function hrExpBtnHtml(payload) {
     var calc = hrExpFinPayDate(payload.date, payload.rawDate), finD = reg.payDate ? parseLocalDate(reg.payDate) : null;
     var pdNote = (finD && reg.payDate !== calc)
       ? '<div style="font-size:11px;font-weight:700;color:#B45309;margin-top:2px">💳 실제 지급일(재무): ' + (finD.getMonth()+1) + '/' + finD.getDate() + '(' + '일월화수목금토'[finD.getDay()] + ') — 위 계산값과 다름</div>' : '';
-    return pdNote + '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:var(--green);border-color:var(--green)" onclick="hrExpShowRegistered(\'' + k + '\')">✅ 지출결의서 ' + (reg.byContent ? '확인됨(내용 일치)' : '등록됨') + (reg.status ? ' · ' + reg.status : '') + '</button>';
+    return pdNote + '<button class="btn btn-sm cal-exp-btn" style="margin-top:6px;width:100%;justify-content:center;color:var(--green);border-color:var(--green)" onclick="hrExpShowRegistered(\'' + k + '\')">✅ 지출결의서 ' + (reg.byContent ? '확인됨(내용 일치)' : '등록됨') + (reg.status ? ' · ' + reg.status : '') + '</button>';
   }
   // (26_11_02_04) 보류 중인 건은 지출결의서 등록 막음 — 보류 해제해야 등록 버튼이 다시 살아남
   if(findHeldPay(payload.hrKey)) {
-    return '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:#7C3AED;border-color:#7C3AED;background:#F5F3FF;opacity:.85;cursor:not-allowed" onclick="hrExpHeldBlocked()">⏸ 보류 중 — 지출결의서 등록 불가</button>';
+    return '<button class="btn btn-sm cal-exp-btn" style="margin-top:6px;width:100%;justify-content:center;color:#7C3AED;border-color:#7C3AED;background:#F5F3FF;opacity:.85;cursor:not-allowed" onclick="hrExpHeldBlocked()">⏸ 보류 중 — 지출결의서 등록 불가</button>';
   }
-  return '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:var(--teal);border-color:var(--teal)" onclick="hrExpOpen(\'' + k + '\')">📤 지출결의서 등록</button>';
+  return '<button class="btn btn-sm cal-exp-btn" style="margin-top:6px;width:100%;justify-content:center;color:var(--teal);border-color:var(--teal)" onclick="hrExpOpen(\'' + k + '\')">📤 지출결의서 등록</button>';
 }
 function hrExpHeldBlocked() {
   toast('⏸ 보류 중인 건은 지출결의서를 등록할 수 없어요. 보류 해제 후 등록해주세요', true);
@@ -14514,6 +14645,70 @@ function goCalToday() {
   renderCalendar();
 }
 
+// (26_12_18_03) 오늘 화면 카드 정리: 그린 직후 급여 카드의 부가 버튼(지출내용 보기·복사, 지급액 수정)을 [⋯] 안으로 옮기고
+// 지출결의서 버튼은 오른쪽에 작게. 버튼 자체를 옮기는 것이라 누르면 하는 일은 그대로.
+var _todayUnreg = null;
+function calCompactCards() {
+  var root = document.getElementById('cal-detail-body'); if(!root) return;
+  root.querySelectorAll('.cal-exp-btn').forEach(function(expBtn){
+    var card = expBtn.parentElement;
+    while(card && card !== root && !(card.style && card.style.borderLeft)) card = card.parentElement;
+    if(!card || card === root || card.dataset.compact) return;
+    card.dataset.compact = '1'; card.classList.add('cal-card-c');
+    var menu = document.createElement('div'); menu.className = 'cal-more-menu';
+    var txt = card.querySelector('[id^="cal-expense-text-"]');
+    var tog = card.querySelector('[id^="cal-expense-toggle-"]');
+    if(txt) txt.style.display = 'none';
+    if(tog) {
+      var row = tog.parentElement;
+      tog.textContent = '👁️ 지출내용 보기';
+      menu.appendChild(tog);
+      Array.prototype.slice.call(row.querySelectorAll('button')).forEach(function(b){
+        if(b.textContent.indexOf('복사') >= 0) b.textContent = '📋 지출내용 복사';
+        menu.appendChild(b);
+      });
+      if(!row.children.length) row.remove();
+    }
+    card.querySelectorAll('.cal-ov-btn').forEach(function(b){ menu.appendChild(b); });
+    var bar = document.createElement('div'); bar.className = 'cal-actions';
+    // 이름과 금액을 한 줄로
+    Array.prototype.slice.call(card.children).forEach(function(ch){
+      if(ch.style && ch.style.fontSize === '15px' && ch.style.fontWeight === '900' && ch.previousElementSibling) {
+        ch.style.display = 'inline-block'; ch.style.marginTop = '0'; ch.style.marginLeft = '10px';
+        ch.previousElementSibling.style.display = 'inline-block';
+      }
+    });
+    // 실제 지급일은 버튼 줄 왼쪽으로
+    Array.prototype.slice.call(card.children).forEach(function(ch){
+      if(ch.textContent && ch.textContent.indexOf('💳 실제 지급일:') === 0 && !ch.querySelector('button')) { ch.style.marginRight = 'auto'; ch.style.marginTop = '0'; bar.appendChild(ch); }
+    });
+    bar.appendChild(expBtn);
+    if(menu.children.length) {
+      var wrap = document.createElement('span'); wrap.className = 'cal-more-wrap';
+      var dots = document.createElement('button'); dots.type = 'button'; dots.className = 'btn btn-sm cal-more-btn'; dots.textContent = '⋯'; dots.title = '더보기';
+      dots.addEventListener('click', function(e){ e.stopPropagation(); var open = menu.classList.contains('open');
+        document.querySelectorAll('.cal-more-menu.open').forEach(function(x){ x.classList.remove('open'); }); if(!open) menu.classList.add('open'); });
+      menu.addEventListener('click', function(){ menu.classList.remove('open'); });
+      wrap.appendChild(dots); wrap.appendChild(menu); bar.appendChild(wrap);
+    }
+    card.appendChild(bar);
+  });
+  var inp = document.getElementById('cal-date-input');
+  if(inp && inp.value === todayStr()) _todayUnreg = root.querySelectorAll('.cal-exp-btn[onclick^="hrExpOpen("]').length;
+  renderTodayTodo();
+}
+function renderTodayTodo() {
+  var el = document.getElementById('today-todo'); if(!el) return;
+  var t = new Date(); t.setDate(t.getDate()+1); var tmr = toLocalDateStr(t);
+  var unrec = patients.filter(function(p){ return p.status==='모집중' && !p.recruited && ((p.recruitInfo && p.recruitInfo.startDate) || p.startDate) === tmr; }).length;
+  var insN = 0; try { insN = insGapScan().gaps.length + insUntermScan().length; } catch(e) {}
+  function item(n, label, color, onclick) {
+    return '<button type="button" class="' + (n ? 'on' : '') + '" style="' + (n ? 'color:' + color : 'color:var(--gray)') + '" onclick="' + onclick + '"><b>' + (n == null ? '–' : n) + '</b><span style="color:var(--black)">' + label + '</span></button>';
+  }
+  el.innerHTML = item(_todayUnreg, '오늘 지출결의서 미등록', 'var(--red)', "goCalToday();setTimeout(function(){var b=document.querySelector('#cal-detail-body .cal-exp-btn');if(b)b.scrollIntoView({behavior:'smooth',block:'center'});},150)")
+    + item(unrec, '내일 시작 미구인', 'var(--amber)', "showPage('send')")
+    + item(insN, '배상보험 확인사항', 'var(--red)', "showPage('caregiver');switchCgMainTab('ins');setInsFlt('gap')");
+}
 function renderCalendar() {
   var inp = document.getElementById('cal-date-input');
   var dateStr = (inp && inp.value) ? inp.value : todayStr();
@@ -14878,7 +15073,7 @@ function payOvCard(o) {
   var encKey = encodeURIComponent(key).replace(/'/g, '%27');
   if(!ov) {
     return { key: key, ov: null, amount: origAmount, memo: o.memo || '', amountHtml: origAmount.toLocaleString() + '원', noteHtml: '',
-      btnHtml: '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center" onclick="openPayOverride(\'' + encKey + '\')">✏️ 지급액 수정·메모</button>' };
+      btnHtml: '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center" onclick="openPayOverride(\'' + encKey + '\')">✏️ 지급액 수정·메모</button>' };
   }
   var amt = Math.round(Number(ov.amount) || 0);
   var dChanged = (ov.days != null && ov.days !== '' && Number(ov.days) !== origDays);
@@ -14895,7 +15090,7 @@ function payOvCard(o) {
         : '<b>✏️ 대시보드 수정</b> · 계산 ' + origDays + '일 ' + origAmount.toLocaleString() + '원 → 실지급 ' + (dChanged ? Number(ov.days) : origDays) + '일 ' + amt.toLocaleString() + '원')
       + (ov.memo ? '<br>📝 ' + payOvEsc(ov.memo).replace(/\n/g, '<br>') : '')
       + '<br><span style="color:var(--gray)">' + (ov.updatedAt || '') + ' 수정 · 환자·간병인 정보는 그대로예요</span></div>' + drift,
-    btnHtml: '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center;color:#7C3AED;border-color:#7C3AED" onclick="openPayOverride(\'' + encKey + '\')">✏️ 수정 내용 보기·변경</button>'
+    btnHtml: '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center;color:#7C3AED;border-color:#7C3AED" onclick="openPayOverride(\'' + encKey + '\')">✏️ 수정 내용 보기·변경</button>'
   };
 }
 function openPayOverride(k) {
