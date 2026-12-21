@@ -93,6 +93,7 @@ aside{background:var(--surface);border-right:1px solid var(--border);padding:1.2
 .pick-menu button.pm-danger{color:var(--red);font-weight:700}
 .pick-menu .pm-sep{height:1px;background:var(--border);margin:4px 0}
 .pick-menu .pm-sub{display:block;font-size:11px;color:var(--gray);font-weight:400}
+.cal-card-c .cal-period{font-size:12px;font-weight:700;color:var(--black);margin-top:3px;line-height:1.5}
 .cal-card-c .cal-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:6px}
 .cal-card-c .cal-actions .cal-exp-btn{width:auto !important;margin-top:0 !important}
 .cal-more-wrap{position:relative;display:inline-flex}
@@ -2779,7 +2780,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_18_07';
+const APP_BUILD = '26_12_21_01';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -15128,6 +15129,16 @@ function goCalToday() {
 // (26_12_18_03) 오늘 화면 카드 정리: 그린 직후 급여 카드의 부가 버튼(지출내용 보기·복사, 지급액 수정)을 [⋯] 안으로 옮기고
 // 지출결의서 버튼은 오른쪽에 작게. 버튼 자체를 옮기는 것이라 누르면 하는 일은 그대로.
 var _todayUnreg = null;
+// (26_12_21_01) 지출내용(2번째 줄 "12/16 14:30 ~ 12/18 12:00 총 2일 250,000원(2주차 주급_교체)")에서 카드에 보여줄 근무기간 줄을 만듦
+// → "12/16 14:30 ~ 12/18 12:00 · 총 2일 · 2주차 주급_교체" (금액은 카드에 이미 있어서 뺌). 형식이 다르면(직접 수정한 메모 등) 그 줄을 그대로 보여줌
+function calPayPeriodLine(memo) {
+  var lines = String(memo || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
+  if(lines.length < 2) return '';
+  var line = lines.slice(1).find(function(x){ return /~|총\s*\d+\s*일/.test(x); }) || lines[1];
+  var m = /^(.*?)\s*총\s*(\d+)\s*일\s+[\d,]+원\((.*)\)$/.exec(line);
+  if(!m) return line;
+  return [m[1].trim(), '총 ' + m[2] + '일', m[3].trim()].filter(Boolean).join(' · ');
+}
 function calCompactCards() {
   var root = document.getElementById('cal-detail-body'); if(!root) return;
   root.querySelectorAll('.cal-exp-btn').forEach(function(expBtn){
@@ -15139,6 +15150,16 @@ function calCompactCards() {
     var txt = card.querySelector('[id^="cal-expense-text-"]');
     var tog = card.querySelector('[id^="cal-expense-toggle-"]');
     if(txt) txt.style.display = 'none';
+    // (26_12_21_01) 지출내용을 [⋯]로 접으면서 근무기간이 카드에서 안 보이게 됐음 — 책정 내용(기간·일수·사유)을 카드에 한 줄로 다시 표시
+    var perLine = calPayPeriodLine(txt ? txt.textContent : '');
+    if(perLine) {
+      var perEl = document.createElement('div'); perEl.className = 'cal-period';
+      perEl.textContent = '🗓 ' + perLine;
+      var amtEl = null;
+      Array.prototype.slice.call(card.children).forEach(function(ch){ if(!amtEl && ch.style && ch.style.fontSize === '15px' && ch.style.fontWeight === '900') amtEl = ch; });
+      if(amtEl) amtEl.insertAdjacentElement('afterend', perEl);
+      else if(txt && txt.parentElement) txt.parentElement.insertAdjacentElement('beforebegin', perEl);
+    }
     if(tog) {
       var row = tog.parentElement;
       tog.textContent = '👁️ 지출내용 보기';
@@ -16165,9 +16186,13 @@ function showCalDetail(dateStr, collectOnly) {
       }
       // (26_11_17_01) 재배정 전 라이브 카드('최종 정산 (근무 마감)')로 등록·지급완료된 건이면 정산 완료로 보고, 이력 settled도 자동 저장
       const hfKey = 'H|' + cg.id + '|' + dateStr + '|최종 정산|' + h.startDate;
-      const hfRegPaid = !isSettled && !hMergedIntoWeek && hSp.base > 0 && hrExpRegPaid(hfKey, ovx.amount);
-      if(hfRegPaid) hrQueueAutoSettle(cg.id, h.patientId, h.startDate);
-      const isSettledV = isSettled || hfRegPaid;
+      // (26_12_21_01) 재무가 정답 — 연결된 지출결의서가 아직 지급완료가 아니면(대기 등) 이력에 정산완료가 찍혀 있어도 정산 완료로 보지 않음
+      // (신현이/신금자 12/18: 지출결의서 '대기'인데 카드의 "정산 완료 처리" 버튼이 눌려 정산 완료로 표시됐음)
+      const hfReg = (!hMergedIntoWeek && hSp.base > 0) ? hrExpRegFor(hfKey, ovx.amount) : null;
+      const hfRegPaid = !!(hfReg && hfReg.status === '지급완료');
+      const hfRegWait = !!(hfReg && hfReg.status !== '지급완료');
+      if(hfRegPaid && !isSettled) hrQueueAutoSettle(cg.id, h.patientId, h.startDate);
+      const isSettledV = (isSettled && !hfRegWait) || hfRegPaid;
       const stColor = isSettledV ? 'var(--green)' : 'var(--amber)';
       const stBg = isSettledV ? 'var(--green-lt)' : 'var(--amber-lt)';
       if(!hMergedIntoWeek && hSp.base > 0) payEvents.push({ time: '', html:
@@ -16184,12 +16209,13 @@ function showCalDetail(dateStr, collectOnly) {
         + (isSettledV
             ? '<div style="font-size:11px;color:var(--green);font-weight:700;margin-top:2px">지급 완료로 처리된 건이에요</div>'
             : (h.daegeunSplit ? '<div style="font-size:11px;color:var(--blue);margin-top:2px">🔁 대근으로 끊어서 정산한 근무건이에요</div>' : '<div style="font-size:11px;color:var(--gray);margin-top:2px">간병인의 현재 상태가 이 근무 이력과 어긋나 있어요 — 간병인 카드에서 상태를 확인해주세요</div>'))
+        + (hfRegWait ? '<div style="font-size:11px;font-weight:700;color:#B45309;margin-top:2px">⏳ 지출결의서가 아직 ' + (hfReg.status || '대기') + ' 상태예요 — 재무에서 지급완료되면 자동으로 정산 완료돼요</div>' : '')
         + estimateNote
         + bankHtml
         + expenseHtml
         + hrExpBtnHtml(Object.assign(hrExpMake({ key: hfKey, kind: 'pay', cg: cg, label: '최종 정산', date: dateStr, amount: ovx.amount, ptName: h.patientName || '', memo: expenseMsg, revAdj: hrCardRevAdj(vcgHf, h.patientId, 'final') }), { hrSettled: isSettledV }))
         + ovx.btnHtml
-        + (isSettledV ? '' : '<button class="btn btn-sm" style="margin-top:6px;width:100%;justify-content:center" onclick="markAssignHistorySettled(\'' + cg.id + '\',\'' + h.patientId + '\',\'' + h.startDate + '\')">✅ 정산 완료 처리</button>')
+        + ((isSettledV || hfRegWait) ? '' : '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center" onclick="markAssignHistorySettled(\'' + cg.id + '\',\'' + h.patientId + '\',\'' + h.startDate + '\')">✅ 정산 완료 처리</button>')
         + '</div>' });
       if(hSp.hp > 0) {
         const hfhBlocks = holidayFinalPartBlocks(vcgHf);
