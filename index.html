@@ -2780,7 +2780,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_21_01';
+const APP_BUILD = '26_12_21_02';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -14323,6 +14323,9 @@ function hrExpContentMatch(k, amount) {
 function hrUnpaidNotDueYetFor(cardDate, k, amount) {
   var r = k ? hrExpRegFor(k, amount) : null;
   if(r && r.status !== '지급완료' && /^\d{4}-\d{2}-\d{2}$/.test(r.payDate || '')) return r.payDate >= todayStr();
+  // (26_12_21_02) 정산 당일에 지출결의서를 등록하지 않은 건은 실제 지급일(다음 영업일)에 재무관리에 아예 없어서 지급에서 빠짐
+  // → 지급일이 지나길 기다리지 않고, 카드 날짜 다음날부터 바로 미지급으로 봄 (등록된 건은 기존대로 실제 지급일이 지나야 미지급)
+  if(k && !r) return String(cardDate || '') >= todayStr();
   return hrUnpaidNotDueYet(cardDate);
 }
 // hrKey 분해 — 일반: "cgId|지급일|라벨", 이력: "H|cgId|지급일|라벨|근무시작일" (키 형식 자체는 그대로 유지)
@@ -15278,6 +15281,7 @@ function findOwnAssignHistoryByDates(cg) {
 
 // ── (26_11_02_01) 미지급 자동 체크·자동 해제 (재무관리 지출결의서 연동) ──
 // · 자동 체크: 지급일 다음날부터, 지출결의서 상태가 '지급완료'가 아닌(미등록·대기·승인·반려) 급여 카드를 미지급으로 추가
+//   (26_12_21_02) 미등록 건은 카드 날짜 다음날(=실제 지급일)부터 바로, 등록된 건은 실제 지급일이 지난 뒤부터
 //   - 적용 시작 지급일 HR_UNPAID_AUTO_FROM 이후만, 최근 HR_UNPAID_AUTO_WINDOW일만 훑음(오래된 건 쏟아짐 방지·속도)
 //   - 직접 해제한 키(cfg.unpaidDismissed)는 다시 체크하지 않음
 // · 자동 해제: 재무관리에서 같은 hrKey 지출결의서가 '지급완료'면 미지급 목록에서 뺌(수동 체크 건 포함)
@@ -15362,7 +15366,7 @@ function hrUnpaidAutoSync() {
   if(winFrom > from) from = winFrom;
   var added = [];
   for(var d = from; d < today; d = hrUnpaidAddDays(d, 1)) {
-    if(hrUnpaidNotDueYet(d)) continue; // (26_11_18_01) 다음날 지급 — 실제 지급일(다음 영업일)이 지나야 자동 체크
+    // (26_11_18_01) 다음날 지급 — 실제 지급일(다음 영업일)이 지나야 자동 체크. (26_12_21_02) 단, 지출결의서 미등록 건은 아래 hrUnpaidNotDueYetFor에서 바로 체크
     var sink = sinkFor(d);
     Object.keys(sink).forEach(function(k){
       var p = sink[k];
@@ -15378,7 +15382,7 @@ function hrUnpaidAutoSync() {
       added.push({
         id: genId(), key: k, cgId: String(p.cgId), cgName: p.cgName || '', ptStr: p.ptName ? ' (' + p.ptName + ')' : '',
         origDate: d, label: p.label || '', amount: Number(p.amount) || 0, bankStr: bankStr,
-        markedAt: today, auto: true
+        markedAt: today, auto: true, noReg: !hrExpRegFor(k, p.amount)
       });
     });
   }
@@ -15391,7 +15395,9 @@ function hrUnpaidAutoSync() {
   markCfgEdited();
   save();
   var msgs = [];
-  if(added.length) msgs.push('⚠️ 지출결의서 지급완료가 안 된 ' + added.length + '건을 미지급으로 자동 체크했어요');
+  var addedNoReg = added.filter(function(u){ return u.noReg; }).length;
+  if(addedNoReg) msgs.push('⚠️ 지출결의서가 등록되지 않은 ' + addedNoReg + '건을 미지급으로 자동 체크했어요');
+  if(added.length - addedNoReg) msgs.push('⚠️ 지출결의서 지급완료가 안 된 ' + (added.length - addedNoReg) + '건을 미지급으로 자동 체크했어요');
   if(released.length) msgs.push('✅ 지급완료된 ' + released.length + '건 미지급 자동 해제');
   if(ghosts.length) msgs.push('🧹 지금 데이터엔 없는 자동 미지급 ' + ghosts.length + '건 정리');
   if(heldReleased.length) msgs.push('✅ 지급완료된 ' + heldReleased.length + '건 보류 자동 해제');
@@ -16354,6 +16360,7 @@ function showCalDetail(dateStr, collectOnly) {
         + '<div style="font-size:14px;font-weight:700">' + (u.cgName||'') + (u.ptStr||'') + '</div>'
         + '<div style="font-size:11px;color:var(--gray);margin-top:2px">' + (u.label||'') + '</div>'
         + (u.amount ? '<div style="font-size:15px;font-weight:900;color:var(--red);margin-top:4px">' + Number(u.amount).toLocaleString() + '원</div>' : '')
+        + (!hrExpRegFor(uKey, u.amount) ? '<div style="font-size:11px;font-weight:700;color:var(--red);margin-top:2px">📭 지출결의서 미등록 — 재무관리에 없는 건이에요. 아래에서 등록하면 오늘 날짜로 올라가요</div>' : '')
         + bankHtml
         + hrExpBtnHtml(up)
         + '</div>' });
