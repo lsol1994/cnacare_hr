@@ -2781,7 +2781,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_22_04';
+const APP_BUILD = '26_12_22_05';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -9518,6 +9518,7 @@ function confirmGapSwap(ptId) {
   // 맞교체와 달리, 예약과 동시에 교체 간병인 정보까지 함께 저장 — checkAutoEnd()가 퇴실시각에
   // pendingReplacement 없음으로 판단해 환자를 모집중으로 되돌리는 문제를 원천적으로 막기 위함.
   p.pendingReplacement = {
+    cgId: (p.pendingReplacement && p.pendingReplacement.cgId) || genId(), // (26_12_22_05) 새 간병인 기록 id를 미리 정함 — 기기별 중복 생성 방지
     name,
     age: (document.getElementById('gswap-age')||{}).value.trim() || '',
     gender: (document.getElementById('gswap-gender')||{}).value || '',
@@ -10689,7 +10690,11 @@ function saveReplacementInfo(ptId) {
   if(!p) return;
   const name = document.getElementById('rep-name').value.trim();
   if(!name) { toast('이름을 입력해주세요', true); return; }
+  // (26_12_22_05) 교체 시각에 만들어질 간병인 기록의 id를 등록할 때 미리 정해둔다 (다시 저장해도 같은 id 유지)
+  // → 여러 기기가 같은 교체를 동시에 처리해도 기록이 1개만 생김
+  const _repCgId = (p.pendingReplacement && p.pendingReplacement.cgId) || genId();
   p.pendingReplacement = {
+    cgId: _repCgId,
     name,
     age: document.getElementById('rep-age').value.trim(),
     gender: document.getElementById('rep-gender').value,
@@ -20704,6 +20709,21 @@ function showPaySyncWarning(mismatches) {
 // 후임자 시작시각이 다를 때, 새 간병인 레코드를 실제 입실시각 기준으로 만들고
 // 그 시각이 아직 안 지났으면 workStatus를 '대기중'으로 등록해 checkAutoStart()가
 // 정상적으로 시간 됐을 때 '근무중'으로 자동 전환하도록 한다.)
+// (26_12_22_05) 교체로 새로 만들 간병인 기록의 id를 "미리 정해진 값"으로 구한다.
+// 예전엔 인계 순간 genId()로 만들어서, PC 두 대가 같은 교체를 각자 처리하면 id가 다른 기록이 2개 생겼음
+// (12/21 이양섭 김희원→윤영호 맞교체: 윤영호 근무건 2개 → 급여·전표 이중). 대근(processDaegeun)과 같은 원칙.
+//  - 교체 간병인을 등록할 때 정해둔 rep.cgId가 있으면 그 값
+//  - 없으면(이 버전 이전에 등록한 예약) 환자 id + 입실 일시로 계산 → 어느 기기에서 계산해도 같은 값
+function pendingRepCgId(pt, rep, inDate, inTime) {
+  if(rep && rep.cgId) return rep.cgId;
+  const d = inDate ? parseLocalDate(inDate) : null;
+  if(!d) return genId();
+  const hm = String(inTime || '00:00').split(':').map(Number);
+  d.setHours(hm[0]||0, hm[1]||0, 0, 0);
+  const tail = Number(String(pt.id).replace(/[^0-9]/g,'').slice(-5)) || 0;
+  return d.getTime() + tail + 1;
+}
+
 function promotePendingReplacement(pt, outgoingEndDate, outgoingEndTime, incomingStartDate, incomingStartTime) {
   if(!pt || !pt.pendingReplacement) return null;
   const rep = pt.pendingReplacement;
@@ -20713,6 +20733,13 @@ function promotePendingReplacement(pt, outgoingEndDate, outgoingEndTime, incomin
   const isGapSwap = swapReason === '교체(시차)';
   const inDate = incomingStartDate || outgoingEndDate;
   const inTime = incomingStartDate ? (incomingStartTime || '') : (outgoingEndTime || '');
+  // (26_12_22_05) 새 간병인 기록 id를 먼저 정하고, 다른 기기가 이미 같은 교체를 처리해 그 기록이 와 있는지 확인
+  let newCgId = pendingRepCgId(pt, rep, inDate, inTime);
+  let alreadyPromotedCg = caregivers.find(c=>String(c.id)===String(newCgId)) || null;
+  if(alreadyPromotedCg && !rep.cgId && String(alreadyPromotedCg.name||'').trim() !== String(rep.name||'').trim()) {
+    // 계산한 id가 전혀 다른 기록과 우연히 겹친 경우(사실상 없음) → 새 id로
+    newCgId = genId(); alreadyPromotedCg = null;
+  }
 
   // ── 퇴장하는 기존 간병인 마감 처리 (journal + 상태) ──
   // ⚠️ 이 함수는 checkAutoEnd() 루프①(정상 케이스 — 거기서 이미 기존 간병인을 먼저 마감
@@ -20720,7 +20747,8 @@ function promotePendingReplacement(pt, outgoingEndDate, outgoingEndTime, incomin
   // "즉시 인계" 분기나 ①-보완 캐치업 루프에서도 직접 호출된다. 후자의 경로들은 기존
   // 간병인을 전혀 손대지 않은 채 이 함수만 부르므로, 여기서 안전하게(이미 마감 처리된
   // 경우엔 아래 find가 아무것도 못 찾아 그냥 넘어가므로 중복 처리 걱정 없음) 마무리해준다.
-  const outgoingCg = caregivers.find(c=>String(c.patientId)===String(pt.id) && c.workStatus!=='종료');
+  // (26_12_22_05) 방금 인계된 새 간병인 기록(다른 기기가 만든 것)을 "퇴장하는 기존 간병인"으로 잡아 종료시키지 않도록 제외
+  const outgoingCg = caregivers.find(c=>String(c.patientId)===String(pt.id) && c.workStatus!=='종료' && String(c.id)!==String(newCgId));
   if(outgoingCg) {
     outgoingCg.endDate = outgoingEndDate || outgoingCg.endDate || '';
     outgoingCg.endTime = outgoingEndTime || outgoingCg.endTime || '';
@@ -20762,8 +20790,32 @@ function promotePendingReplacement(pt, outgoingEndDate, outgoingEndTime, incomin
     }
   }
 
+  const _swapHistReason = isGapSwap ? '교체(시차)' : (isDirectSwap ? '맞교체' : '연장 후 예약 교체');
+  // (26_12_22_05) 다른 기기가 이미 이 교체를 처리해서 새 간병인 기록이 동기화돼 있으면 또 만들지 않는다.
+  // 환자 쪽에 남아 있던 예약 정보만 정리하고 끝낸다 (기록·이력·간병일지는 먼저 처리한 기기 것을 그대로 사용).
+  if(alreadyPromotedCg) {
+    pt.caregiverName = alreadyPromotedCg.name || pt.caregiverName || '';
+    pt.status    = '매칭완료';
+    pt.recruited = true;
+    if(!pt.recruitHistory) pt.recruitHistory = [];
+    if(!pt.recruitHistory.some(h => h && h.reason === _swapHistReason && (h.recruitDate||'') === (outgoingEndDate||'') && (h.newCg||'') === (alreadyPromotedCg.name||''))) {
+      pt.recruitHistory.push({
+        endDate: outgoingEndDate||'', recruitDate: outgoingEndDate||'', recruitTime: outgoingEndTime||'',
+        reason: _swapHistReason, prevCg: prevCgName === alreadyPromotedCg.name ? '' : prevCgName,
+        newCg: alreadyPromotedCg.name||'', remainDuration: (pt.recruitInfo && pt.recruitInfo.duration) || '',
+        recordedAt: new Date().toLocaleDateString('ko-KR')
+      });
+    }
+    delete pt.pendingReplacement;
+    delete pt.recruitInfo;
+    markPtEdited(pt.id);
+    refreshCalendarIfOpen();
+    console.warn('[promotePendingReplacement] 이미 인계된 교체 — 새 기록을 다시 만들지 않음:', pt.name, alreadyPromotedCg.name, newCgId);
+    return alreadyPromotedCg;
+  }
+
   const newCg = {
-    id: genId(),
+    id: newCgId,
     patientId: String(pt.id),
     regDate: todayStr(),
     workStatus: startsInFuture ? '대기중' : '근무중',
@@ -20784,7 +20836,7 @@ function promotePendingReplacement(pt, outgoingEndDate, outgoingEndTime, incomin
   if(!pt.recruitHistory) pt.recruitHistory = [];
   pt.recruitHistory.push({
     endDate: outgoingEndDate||'', recruitDate: outgoingEndDate||'', recruitTime: outgoingEndTime||'',
-    reason: isGapSwap ? '교체(시차)' : (isDirectSwap ? '맞교체' : '연장 후 예약 교체'), prevCg: prevCgName,
+    reason: _swapHistReason, prevCg: prevCgName,
     newCg: newCg.name||'', remainDuration: (pt.recruitInfo && pt.recruitInfo.duration) || '',
     recordedAt: new Date().toLocaleDateString('ko-KR')
   });
