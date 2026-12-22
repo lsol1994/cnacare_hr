@@ -2780,7 +2780,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_22_02';
+const APP_BUILD = '26_12_22_03';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -7239,9 +7239,9 @@ function openCgDetail(id) {
     <div class="hr"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--amber)">💰 선지급(협회) 내역</div>
-      <button class="btn btn-sm" style="border-color:var(--amber);color:var(--amber)" onclick="toggleAdvanceForm('${cg.id}')">+ 선지급(협회) 등록</button>
+      
     </div>
-    <div style="font-size:11px;color:var(--gray);margin:-4px 0 8px">협회 돈으로 먼저 지급한 건만 여기에 등록해요. 실장님이 사비로 먼저 준 건은 대시보드 급여 카드의 "💵 선지급(사비) 등록"으로 넣어요.</div>
+    <div style="font-size:11px;color:var(--gray);margin:-4px 0 8px">선지급은 이제 대시보드 급여 카드의 "💵 선지급"(지출결의서 등록 옆)에서 협회·사비를 골라 등록해요. 여기에는 예전에 등록한 건만 남아 있어요.</div>
     <div id="cg-advance-form-${cg.id}" style="display:none;background:var(--amber-lt);border-radius:var(--rsm);padding:10px 12px;margin-bottom:8px">
       <div class="g3" style="margin-bottom:8px">
         <div class="field" style="margin-bottom:0"><label style="font-size:10px">지급일</label><input type="date" id="adv-date-${cg.id}" value="${todayStr()}"></div>
@@ -11793,8 +11793,7 @@ const MANUAL_SECTIONS = [
 <li><b>주말·공휴일로 밀려 퇴실일과 겹친 주급은 따로 지급</b> — 11/16 카드부터는 원래 주급일(조정 전)이 퇴실일과 같을 때만 한 건으로 합칩니다. 원래 주급일이 주말·공휴일이라 퇴실일로 밀린 경우는 "n주차 주급"(원래 주급일 다음 영업일 지급)과 "최종 정산"(퇴실일 다음 영업일 지급) 두 장으로 나오고, 카드마다 "💳 실제 지급일"이 표시됩니다. 예: 11/14 16:00 ~ 11/23 12:00 → 1주차 주급 7일(11/14~11/21) 11/23 지급, 최종 정산 2일(11/21 16:00~11/23 12:00) 11/24 지급.</li>
 <li><b>근무일수 계산</b> — 24시간을 1일로 보고, 남는 시간이 10시간 이상이면 1일로, 10시간 미만이면 시간당 OT 단가(기본 10,000원, 설정 → 💵 지급 단가 설정)로 계산합니다.</li>
 <li><b>주말·공휴일 조정</b> — 11/21 마감·주급건부터는 토·일·공휴일이어도 그날(마감일·주급일) 대시보드에 카드가 올라오고, 지출결의서를 등록하면 지급일자가 금요일 건처럼 다음 영업일(보통 다음주 월요일)로 잡힙니다. 카드의 "💳 실제 지급일"에서 확인할 수 있어요. 11/20 이전 건은 예전처럼 다음 영업일로 옮겨져 "[주말·공휴일 조정]"과 원래 지급일이 표시됩니다.</li>
-<li><b>선지급(협회) 차감</b> — 간병인 상세에서 등록한 선지급(협회 돈으로 먼저 지급)은 선지급한 날짜 이후에 지급되는 급여 카드에서 차감되고(남는 금액은 다음 지급일·최종 정산으로 이월), 카드에 차감액이 표시됩니다. 선지급은 등록할 때 고른 근무건(기본: 지급일 기준 자동)에 묶여서, 간병인이 나중에 재배정·병합돼도 그 근무건의 카드(이력에서 복구된 카드 포함)에서만 차감됩니다.</li>
-<li><b>선지급(사비)</b> — 실장님이 개인 돈으로 먼저 준 금액은 그 급여 카드의 "💵 선지급(사비) 등록"으로 넣습니다. 간병인 이체액이 그만큼 줄고, 같은 카드에 실장님 계좌로 나가는 "실장님 정산" 지출결의서 등록 버튼이 하나 더 생깁니다(수취인은 간병인 그대로, 입금 계좌만 실장님). 선지급한 날짜에도 "💵 선지급(사비)" 안내 카드가 표시됩니다. 간병인 상세의 선지급(협회)와는 별개입니다.</li>
+<li><b>선지급</b> — 급여 카드의 "📤 지출결의서 등록" 옆 "💵 선지급"에서 협회·사비를 골라 금액과 먼저 지급한 날짜를 넣습니다. <b>선지급(협회)</b>는 협회 돈으로 간병인에게 먼저 준 경우로, 지출결의서가 간병인 앞으로 2건(선지급액 = 먼저 준 날 / 나머지 = 급여 지급일) 나갑니다. <b>선지급(사비)</b>는 실장님이 개인 돈으로 먼저 준 경우로, 간병인(나머지)과 실장님 계좌(선지급액, 수취인은 간병인 그대로) 2건이 같은 급여 지급일에 나갑니다. 먼저 지급한 날짜에도 안내 카드가 표시됩니다. 예전에 간병인 상세에서 등록한 선지급(협회)는 그 근무건의 카드에서 그대로 차감됩니다.</li>
 <li><b>명절할증</b> — 설정에 등록한 명절기간에 근무했다면 할증분은 급여 카드와 분리된 별도 "🎉 명절할증" 카드로 표시됩니다.</li>
 </ul>
 <div class="manual-sub-title">미지급 체크 · 정산 완료 처리</div>
@@ -11932,7 +11931,7 @@ const MANUAL_SECTIONS = [
 <img class="manual-img" src="${MANUAL_IMG.img23}" alt="간병인 상세 팝업">
 <div class="manual-sub-title">선지급 · 과거 담당 환자(근무 이력)</div>
 <ul>
-<li><b>선지급</b> — 간병인 상세의 "💰 선지급 내역"에서 "+ 선지급 등록"으로 지급일·금액·메모를 저장합니다. 캘린더 지급일에 "💰 선지급" 카드로 나오고(지출결의서 등록 가능), 이후 주급·정산에서 시간순으로 자동 차감됩니다.</li>
+<li><b>선지급</b> — 대시보드 급여 카드의 "💵 선지급"(지출결의서 등록 옆)에서 협회·사비를 골라 등록합니다. 간병인 상세의 "💰 선지급(협회) 내역"에는 예전에 등록한 건만 표시되고 삭제만 할 수 있습니다.</li>
 <li><b>과거 담당 환자</b> — "📋 과거 담당 환자"에 이 간병인이 거쳐 간 환자별 근무 기간·총 간병비가 남습니다. 잘못된 이력은 수정하거나 ✕로 삭제할 수 있고, 삭제한 이력은 다른 기기와 동기화돼도 되살아나지 않습니다.</li>
 </ul>
 <div class="manual-sub-title">출퇴근 체크</div>
@@ -12213,7 +12212,7 @@ const QNA_ITEMS_RAW = [
   { cat:'dashboard', q:'예상매출액은 어떻게 계산되나요?', a:'지급금액 + 간병일수 × 협회 수수료(기본 5,000원, 설정 → 💵 지급 단가 설정)입니다. 명절할증과 선지급은 간병일수 0으로 지급금액 그대로, 현장 취소는 간병일수 1일에 예상매출은 업체 지급액(기본 20,000원 — 지급액을 수정해도 그대로)으로 계산돼요. 제목은 일반 급여 "간병비 지급(환자:이름)", 명절할증 "[명절추가지급]간병비 지급(환자:이름)", 선지급 "간병비 지급(환자:이름)_선지급" 형식입니다.', keywords:['예상매출액','수수료','명절할증','선지급','제목규칙'] },
   { cat:'dashboard', q:'실제로 준 급여가 캘린더 금액과 달라요. 어떻게 맞추나요?', a:'캘린더 급여 카드(주급·단기 급여·최종 정산·도착 후 취소) 아래 "✏️ 지급액 수정·메모"를 눌러 실제 지급 일수·금액과 사유 메모를 저장하세요. 카드에 원래 계산값(취소선)과 수정값·메모가 함께 보이고, 지출내용 문구와 지출결의서 등록 금액도 수정값으로 바뀝니다. 환자·간병인 정보(근무일·일급)는 바뀌지 않아요. 예: 먼저 6일치를 줬는데 계산은 5일이면, 그 카드를 6일로 고치고 다음 주급 카드에서 1일을 빼서 맞춥니다. "수정 취소(원래대로)"로 언제든 계산값으로 되돌릴 수 있어요.', keywords:['지급액수정','급여수정','메모','실지급','차액','재입실'] },
   { cat:'dashboard', q:'퇴실일에 주급과 최종 정산이 한 카드로 나와요.', a:'정상이에요. 퇴실일(주말·공휴일 조정 후)이 정규 주급일과 같은 날이면 OT·자투리 정산분을 그날 주급과 합쳐 "💰 최종 정산 (근무 마감)" 한 건으로 지급합니다. 카드 아래에 "n주차 주급 ○원 + 마감 정산(OT n시간) ○원" 내역이 나오고, 지출결의서도 한 건으로 등록돼요. 명절할증은 이때도 별도 카드로 나옵니다.', keywords:['최종정산','주급합산','퇴실일','OT','한건지급','근무마감'] },
-  { cat:'dashboard', q:'실장님이 사비로 간병인에게 먼저 줬어요. 어떻게 처리하나요?', a:'그 간병인의 해당 급여 카드에서 "💵 선지급(사비) 등록"을 누르고 금액·지급한 날짜·실장님 계좌를 입력하세요. 간병인 이체액이 그만큼 줄고, 같은 카드에 "실장님 정산" 지출결의서 버튼이 생겨 급여 지급일에 실장님 계좌로 같이 나갑니다. 재무관리에는 수취인이 간병인 이름으로, 계좌만 실장님 계좌로 등록돼요. 간병인 지출결의서를 이미 등록한 뒤라면 카드에 뜨는 안내대로 재무관리에서 금액을 고쳐주세요.', keywords:['실장님','사비','선지급','선지급(사비)','대납','정산','당일지급'] },
+  { cat:'dashboard', q:'간병인에게 급여를 먼저 줬어요(선지급). 어떻게 처리하나요?', a:'그 간병인의 해당 급여 카드에서 "📤 지출결의서 등록" 옆 "💵 선지급"을 누르고 협회·사비 중 하나를 골라 금액과 먼저 지급한 날짜를 입력하세요. 협회는 협회 돈으로 먼저 준 경우(지출결의서가 간병인 앞으로 선지급한 날·급여 지급일 2건), 사비는 실장님이 개인 돈으로 먼저 준 경우(간병인과 실장님 계좌 2건, 같은 급여 지급일)예요. 간병인 지출결의서를 이미 등록한 뒤라면 카드에 뜨는 안내대로 재무관리에서 금액을 고쳐주세요.', keywords:['실장님','사비','협회','선지급','선지급(사비)','선지급(협회)','대납','정산','당일지급'] },
   { cat:'dashboard', q:'급여 카드에 "수정 후 시스템 계산 금액이 바뀌었어요" 경고가 떠요.', a:'지급액을 수정한 뒤 일정 변경(연장·종료일 수정 등)으로 시스템 계산 금액이 달라졌다는 뜻이에요. 카드의 "✏️ 수정 내용 보기·변경"에서 실제 지급액이 아직 맞는지 확인하고, 필요 없으면 "수정 취소(원래대로)"로 계산값으로 되돌리세요.', keywords:['지급액수정','경고','계산변경','수정취소'] },
   { cat:'dashboard', q:'"최종 정산 (이력에서 복구됨)" 카드는 뭔가요?', a:'재배정 등으로 간병인 정보가 바뀌어 원래 최종 정산 카드가 사라진 근무를 근무 이력에서 찾아 다시 보여주는 카드예요. 실제로 지급했다면 "✅ 정산 완료 처리"를 눌러두세요. 이후에도 숨겨지지 않고 "✅ 최종 정산 (정산 완료)" 상태로 계속 표시됩니다.', keywords:['이력에서복구됨','최종정산','정산완료처리','재배정','근무이력'] },
   { cat:'dashboard', q:'명절할증이 주급 카드와 따로 나와요.', a:'정상입니다. 명절기간 근무분 할증은 기본 급여와 구분해서 지급·등록할 수 있도록 별도 "🎉 명절할증" 카드로 표시되고, 주급 카드에는 "명절할증 ○원은 별도 카드로 지급" 안내가 붙어요. 지출결의서도 [명절추가지급] 제목으로 따로 등록됩니다.', keywords:['명절할증','별도카드','주급','명절추가지급','지출결의서'] },
@@ -12279,7 +12278,7 @@ const QNA_ITEMS_RAW = [
   { cat:'caregiver', q:'시작 전 취소·도착 후 취소한 간병인이 배상보험 미가입으로 보여요. 진짜 누락이랑 어떻게 구분하나요?', a:'배상보험 현황의 [🚫 취소(가입불필요)] 탭에는 근무 없이 끝난(시작=마감) 시작 전 취소·도착 후 취소 건만 모이고, 현황 줄에도 "🚫 시작 전 취소 — 가입 불필요"처럼 표시돼요. 실제로 근무했는데 보험 기록이 없는 건만 [⚠ 미가입(누락)] 탭에 나와요. 누락 건은 [가입 처리]로 그 근무건 보험을 기록하고, 가입 대상이 아니었던 건은 [✔ 확인완료]로 빼세요(되돌리기 가능). 지금 근무 중인데 미가입인 간병인은 "가입" 탭 맨 위에 ⚠ 미가입(누락)으로 표시돼요.', keywords:['배상보험','미가입','누락','시작전취소','도착후취소','현장취소','가입불필요','확인완료'] },
   { cat:'caregiver', q:'보험사 등록내역의 "확인 필요" 중 잘못 가입된 건은 어떻게 하나요?', a:'[수정]으로 맞출 수 없는 건(잘못 가입된 이력 등)은 [✔ 확인완료]를 누르고 메모를 남기세요. 확인 필요 목록과 배지에서 빠지고 배상보험 현황에도 반영되지 않아요. 아래 "✔ 확인완료 n건"을 펼쳐 [되돌리기]로 다시 확인 필요로 돌릴 수 있습니다.', keywords:['보험사등록내역','확인필요','확인완료','잘못가입','되돌리기'] },
   { cat:'caregiver', q:'간병인 근무상태를 "종료"로 바꾸려니 확인창이 떠요.', a:'근무중 간병인을 종료로 바꾸면 매칭된 환자도 함께 종료되는데, 마감이 아직 남아 있어서 실수인지 확인하는 거예요. 일찍 그만두는 경우는 "중도종료"를, 기간을 늘리려면 환자 "📅 연장"을 사용하세요.', keywords:['근무상태','종료','확인창','중도종료','연장'] },
-  { cat:'caregiver', q:'간병인에게 급여를 미리 줬어요(선지급). 어떻게 기록하나요?', a:'간병인 상세의 "💰 선지급 내역"에서 "+ 선지급 등록"으로 지급일·금액·메모를 저장하세요. 캘린더 지급일에 "💰 선지급" 카드로 나오고(지출결의서 등록 가능), 이후 주급·최종 정산에서 시간순으로 자동 차감됩니다. 한 번에 다 차감되지 않으면 남은 금액은 다음 지급일로 넘어가요.', keywords:['선지급','선지급등록','자동차감','이월','간병인상세'] },
+  { cat:'caregiver', q:'간병인에게 급여를 미리 줬어요(선지급). 어떻게 기록하나요?', a:'대시보드에서 그 간병인의 급여 카드를 열고 "📤 지출결의서 등록" 옆 "💵 선지급"을 눌러 협회·사비를 골라 금액과 먼저 지급한 날짜를 넣으세요. 카드 금액에서 선지급액이 빠지고 선지급 지출결의서 등록 버튼이 같이 생깁니다. 간병인 상세의 "선지급(협회) 내역"에는 예전에 등록한 건만 남아 있어요.', keywords:['선지급','가불','미리지급','선지급(협회)','선지급(사비)'] },
   { cat:'caregiver', q:'간병인의 과거 근무 이력이 잘못 들어가 있어요.', a:'간병인 상세의 "📋 과거 담당 환자"에서 해당 이력을 수정하거나 ✕로 삭제할 수 있어요. 삭제한 이력은 다른 기기와 동기화될 때도 되살아나지 않습니다.', keywords:['과거담당환자','근무이력','이력수정','이력삭제','동기화'] },
 
   // 업체보고
@@ -14503,7 +14502,7 @@ function hrExpBtnHtml(payload) {
   var reg = hrExpRegFor(payload.hrKey, payload.amount);
   if(reg) {
     // (26_12_10_01) 재무 지출결의서 지급일자가 규칙 계산값과 다르면(지급일 변경) 재무 날짜를 실제 지급일로 표시
-    var calc = hrExpFinPayDate(payload.date, payload.rawDate), finD = reg.payDate ? parseLocalDate(reg.payDate) : null;
+    var calc = payload.payDateExact || hrExpFinPayDate(payload.date, payload.rawDate), finD = reg.payDate ? parseLocalDate(reg.payDate) : null;
     var pdNote = (finD && reg.payDate !== calc)
       ? '<div style="font-size:11px;font-weight:700;color:#B45309;margin-top:2px">💳 실제 지급일(재무): ' + (finD.getMonth()+1) + '/' + finD.getDate() + '(' + '일월화수목금토'[finD.getDay()] + ') — 위 계산값과 다름</div>' : '';
     return pdNote + '<button class="btn btn-sm cal-exp-btn" style="margin-top:6px;width:100%;justify-content:center;color:var(--green);border-color:var(--green)" onclick="hrExpShowRegistered(\'' + k + '\')">✅ 지출결의서 ' + (reg.byContent ? '확인됨(내용 일치)' : '등록됨') + (reg.status ? ' · ' + reg.status : '') + '</button>';
@@ -14611,7 +14610,7 @@ function hrExpOpen(k) {
     + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:15px;font-weight:800">📤 지출결의서 등록 <span style="font-size:11px;font-weight:700;color:var(--teal)">' + kindLabel + '</span></div><button class="btn btn-sm" onclick="hrExpClose()">✕</button></div>'
     + row('제목', '<input type="text" id="hrexp-title" value="' + hrExpEsc(p.title) + '">')
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-    + row('지급일자', '<input type="date" id="hrexp-paydate" value="' + hrExpEsc(hrExpFinPayDate(p.payDate || p.date, p.payDate ? '' : p.rawDate)) + '">' + (hrExpFinPayDate(p.payDate || p.date, p.payDate ? '' : p.rawDate) !== (p.payDate || p.date) ? '<div style="font-size:11px;color:var(--gray);margin-top:2px">카드 날짜 ' + hrExpEsc(p.payDate || p.date) + ' → 다음 영업일 지급</div>' : ''))
+    + row('지급일자', '<input type="date" id="hrexp-paydate" value="' + hrExpEsc(hrExpPayDateOf(p)) + '">' + (hrExpPayDateOf(p) !== (p.payDate || p.date) ? '<div style="font-size:11px;color:var(--gray);margin-top:2px">카드 날짜 ' + hrExpEsc(p.payDate || p.date) + ' → 다음 영업일 지급</div>' : ''))
     + row('지급금액(원)', '<input type="number" id="hrexp-amount" value="' + p.amount + '" oninput="hrExpRecalc()">')
     + row('간병일수' + (dayLocked ? (p.careDays ? ' (고정)' : ' (0 고정)') : ''), '<input type="number" id="hrexp-days" value="' + p.careDays + '" min="0" oninput="hrExpRecalc()"' + (dayLocked ? ' readonly style="background:var(--surface2)"' : '') + '>')
     + row('예상매출액(원)', '<input type="number" id="hrexp-rev" value="' + p.expectedRev + '" style="font-weight:700">')
@@ -14669,12 +14668,14 @@ function hrUnpaidNotDueYet(cardDate) {
   var f = hrExpFinPayDate(cardDate);
   return !!f && f >= todayStr();
 }
+// (26_12_22_03) 전표 지급일자 — 선지급(협회)는 실제로 먼저 준 날(payDateExact), 나머지는 다음 영업일 규칙
+function hrExpPayDateOf(p) { return (p && p.payDateExact) ? p.payDateExact : hrExpFinPayDate(p.payDate || p.date, p.payDate ? '' : p.rawDate); }
 // 지출결의서 문서 만들기 (재무관리 saveExp와 같은 필드) — ov: 확인창에서 고친 값
 function hrExpBuildDoc(p, ov) {
   ov = ov || {};
   var pick = function(k, d){ return (ov[k] !== undefined) ? ov[k] : d; };
   return {
-    draftDate: todayStr(), payDate: pick('payDate', hrExpFinPayDate(p.payDate || p.date, p.payDate ? '' : p.rawDate)), title: pick('title', p.title), payee: pick('payee', p.cgName),
+    draftDate: todayStr(), payDate: pick('payDate', hrExpPayDateOf(p)), title: pick('title', p.title), payee: pick('payee', p.cgName),
     bizno: '', acct: HR_EXP_ACCT, amount: Number(pick('amount', p.amount))||0, method: '계좌이체',
     bank: pick('bank', ''), bankCode: pick('bankCode', ''), account: pick('account', p.account),
     desc: pick('desc', p.desc), status: '대기',
@@ -15719,149 +15720,229 @@ function payOvCardBase(o) {
     btnHtml: '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center;color:#7C3AED;border-color:#7C3AED" onclick="openPayOverride(\'' + encKey + '\')">✏️ 수정 내용 보기·변경</button>'
   };
 }
-// ── (26_12_22_02) 선지급(사비) — 실장님이 개인 돈으로 먼저 준 금액, 급여 카드 단위 ──
-// 다음날 지급으로 바뀐 뒤 당일 지급을 요구하는 간병인에게 실장님이 개인 돈으로 먼저 주는 경우.
-// 그 급여 카드에서 금액을 등록하면: ① 간병인 지출결의서 = 카드 금액 − 선지급액 ② 같은 카드에 '실장님 정산' 지출결의서가 하나 더 생김
-// (재무 미수금 매칭이 '환자+수취인'이라 수취인은 간병인 그대로 두고 입금 계좌만 실장님 계좌 — 제목 끝에 '(사비)').
-// 두 건의 합 = 원래 급여라 예상매출·미수금 합계는 그대로. 전액 선지급(간병인 이체 0원)이면 간병일수·수수료를 정산 건이 대신 가짐.
-// 간병인 레코드(cg.advances — 협회가 먼저 준 선지급)·급여 계산 엔진은 건드리지 않음. 지급액 수정과 같은 목록(cfg.payOverrides)에
-// 키 뒤에 '|MGR'을 붙여 저장 → 건별 동기화 병합을 그대로 타고, 이 기능을 모르는 예전 버전 화면에서는 그냥 무시됨.
-var HR_MGR_SUFFIX = '|MGR';
+// ── (26_12_22_03) 급여 카드의 선지급 — 선지급(협회) / 선지급(사비) ──
+// 급여 카드의 지출결의서 등록 버튼 옆 "💵 선지급"에서 등록. 그 카드(근무건·지급일·종류)에 묶여 있어서 간병인이 재배정·병합돼도 안 바뀜.
+//  · 선지급(협회): 협회 돈으로 먼저 지급 → 간병인에게 2번 나감. ① 선지급 전표(지급일자 = 선지급한 날) ② 급여 전표(카드 금액 − 선지급, 급여 지급일)
+//  · 선지급(사비): 실장님이 개인 돈으로 먼저 지급 → ① 간병인 급여 전표(카드 금액 − 선지급) ② 실장님 정산 전표(같은 급여 지급일, 계좌만 실장님)
+//    (재무 미수금 매칭이 '환자+수취인'이라 ②의 수취인은 간병인 그대로 두고 입금 계좌만 실장님 계좌)
+// 전표들의 합 = 원래 급여라 예상매출·미수금 합계는 그대로. 간병인 이체가 0원이 되면(전액 선지급) 간병일수·수수료는 선지급 전표가 대신 가짐.
+// 급여 계산 엔진은 건드리지 않음. 지급액 수정과 같은 목록(cfg.payOverrides)에 키 뒤에 '|ADV'(협회)·'|MGR'(사비)를 붙여 저장
+// → 건별 동기화 병합을 그대로 타고, 이 기능을 모르는 예전 버전 화면에서는 무시됨.
+var HR_ADV_TYPES = { hyup: { suffix: '|ADV', name: '선지급(협회)', tag: '(협회)' }, sabi: { suffix: '|MGR', name: '선지급(사비)', tag: '(사비)' } };
+var HR_MGR_SUFFIX = HR_ADV_TYPES.sabi.suffix;
 function hrMgrPay() { var m = (typeof cfg !== 'undefined' && cfg) ? cfg.mgrPay : null; return (m && typeof m === 'object') ? m : {}; }
-function hrMgrAdvOf(key) { var r = findPayOverride(key + HR_MGR_SUFFIX); return (r && r.mgr && Number(r.amount) > 0) ? r : null; }
+function hrCardAdvRec(key, type) { var r = findPayOverride(key + HR_ADV_TYPES[type].suffix); return (r && Number(r.amount) > 0) ? r : null; }
 function hrMgrMd(s) { var d = parseLocalDate(s); return d ? (d.getMonth()+1) + '/' + d.getDate() : String(s || ''); }
-function hrMgrApply(res, o) {
-  var encKey = encodeURIComponent(res.key).replace(/'/g, '%27');
-  var btn = function(t){ return '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center;color:#B45309;border-color:#B45309" onclick="openMgrAdvance(\'' + encKey + '\')">' + t + '</button>'; };
-  if(_payOvCards[res.key]) _payOvCards[res.key].payAmount = res.amount; // 지급액 수정까지 반영한 카드 금액
-  var mg = hrMgrAdvOf(res.key);
-  if(!mg) { if(res.amount > 0) res.btnHtml += btn('💵 선지급(사비) 등록'); return res; }
-  var gross = res.amount, want = Math.round(Number(mg.amount) || 0), adv = Math.min(want, gross), net = gross - adv;
-  if(adv <= 0) { res.btnHtml += btn('💵 선지급(사비) 보기·변경'); return res; }
-  res.mgr = { amount: adv, rec: mg, gross: gross, baseMemo: res.memo || '' };
+function hrCardAdvApply(res, o) {
+  var c = _payOvCards[res.key];
+  if(c) { c.payAmount = res.amount; c.memo1 = String(res.memo || o.memo || '').split('\n')[0]; } // 지급액 수정까지 반영한 카드 금액
+  var gross = res.amount, baseMemo = res.memo || '';
+  var hy = hrCardAdvRec(res.key, 'hyup'), sb = hrCardAdvRec(res.key, 'sabi');
+  var wH = hy ? Math.round(Number(hy.amount) || 0) : 0, wS = sb ? Math.round(Number(sb.amount) || 0) : 0;
+  var aH = Math.max(0, Math.min(wH, gross)), aS = Math.max(0, Math.min(wS, gross - aH)), net = gross - aH - aS;
+  res.adv = { gross: gross, baseMemo: baseMemo, hyup: aH > 0 ? { amount: aH, rec: hy } : null, sabi: aS > 0 ? { amount: aS, rec: sb } : null, hasRec: !!(hy || sb) };
+  if(!(aH > 0 || aS > 0)) return res;
   res.amount = net;
-  if(res.memo) res.memo += '\n※ 선지급(사비) ' + adv.toLocaleString() + '원 차감(' + hrMgrMd(mg.advDate || o.date) + ' 지급) → 간병인 이체 ' + net.toLocaleString() + '원';
-  res.amountHtml = '<s style="font-size:12px;font-weight:600;color:var(--gray)">' + gross.toLocaleString() + '원</s> ' + net.toLocaleString() + '원'
-    + ' <span style="font-size:10px;font-weight:700;color:#fff;background:#B45309;padding:2px 7px;border-radius:10px;vertical-align:middle">💵 선지급(사비)</span>';
-  res.noteHtml += '<div style="font-size:11px;margin-top:4px;padding:6px 8px;border-radius:6px;background:#FEF3C7;color:#92400E;line-height:1.5">'
-    + '<b>💵 선지급(사비)</b> · 실장님이 ' + hrMgrMd(mg.advDate || o.date) + ' ' + adv.toLocaleString() + '원 → 간병인 이체 ' + net.toLocaleString() + '원'
-    + (mg.receipt ? ' · 이체확인증 받음' : ' · <b style="color:var(--red)">이체확인증 아직 안 받음</b>')
-    + (mg.memo ? '<br>📝 ' + payOvEsc(mg.memo).replace(/\n/g, '<br>') : '')
-    + (want > gross ? '<br><b style="color:var(--red)">⚠️ 등록한 선지급액(' + want.toLocaleString() + '원)이 이 카드 금액보다 커요 — ' + gross.toLocaleString() + '원까지만 반영했어요</b>' : '')
-    + '</div>';
-  res.btnHtml += btn('💵 선지급(사비) 보기·변경');
+  var badges = '', notes = '';
+  [['hyup', aH, hy, wH], ['sabi', aS, sb, wS]].forEach(function(x) {
+    if(!(x[1] > 0)) return;
+    var t = HR_ADV_TYPES[x[0]], rec = x[2], md = hrMgrMd(rec.advDate || o.date);
+    if(res.memo) res.memo += '\n※ ' + t.name + ' ' + x[1].toLocaleString() + '원 차감(' + md + ' 지급)';
+    badges += ' <span style="font-size:10px;font-weight:700;color:#fff;background:#B45309;padding:2px 7px;border-radius:10px;vertical-align:middle">💵 ' + t.name + '</span>';
+    notes += '<div style="font-size:11px;margin-top:4px;padding:6px 8px;border-radius:6px;background:#FEF3C7;color:#92400E;line-height:1.5">'
+      + '<b>💵 ' + t.name + '</b> · ' + md + ' ' + x[1].toLocaleString() + '원'
+      + (x[0] === 'hyup' ? ' · 협회가 간병인에게 먼저 지급' : ' · 실장님이 개인 돈으로 먼저 지급' + (rec.receipt ? ' · 이체확인증 받음' : ' · <b style="color:var(--red)">이체확인증 아직 안 받음</b>'))
+      + (rec.memo ? '<br>📝 ' + payOvEsc(rec.memo).replace(/\n/g, '<br>') : '')
+      + (x[3] > x[1] ? '<br><b style="color:var(--red)">⚠️ 등록한 선지급액(' + x[3].toLocaleString() + '원)이 이 카드에서 뺄 수 있는 금액보다 커요 — ' + x[1].toLocaleString() + '원까지만 반영했어요</b>' : '')
+      + '</div>';
+  });
+  if(res.memo) res.memo += '\n→ 간병인 이체 ' + net.toLocaleString() + '원';
+  res.amountHtml = '<s style="font-size:12px;font-weight:600;color:var(--gray)">' + gross.toLocaleString() + '원</s> ' + net.toLocaleString() + '원' + badges;
+  res.noteHtml += notes;
   return res;
 }
 function payOvCard(o) {
   var res = payOvCardBase(o);
-  return o.noDays ? res : hrMgrApply(res, o); // 도착 후 취소(고정 지급액) 카드는 대상 아님
+  return o.noDays ? res : hrCardAdvApply(res, o); // 도착 후 취소(고정 지급액) 카드는 대상 아님
 }
-// 급여 카드 안에 붙는 '실장님 정산' 지출결의서 등록 영역
+// 선지급 전표 등록 데이터 — 협회: 간병인 계좌·지급일자는 선지급한 날 / 사비: 실장님 계좌·지급일자는 급여 지급일
+// a: { date, rawDate, label, ptName, revAdj, hrSettled }
+function hrCardAdvPayload(type, ovx, cg, a) {
+  var A = ovx && ovx.adv, m = A ? A[type] : null;
+  if(!m || !cg) return null;
+  var t = HR_ADV_TYPES[type], mp = hrMgrPay(), c = _payOvCards[ovx.key] || {};
+  if(type === 'sabi' && !mp.account) return null;
+  var full = ovx.amount <= 0, carrier = A.hyup ? 'hyup' : 'sabi'; // 간병인 이체 0원이면 간병일수·수수료를 가질 전표
+  var days = (full && carrier === type) ? hrExpDaysFromMemo(A.baseMemo) : 0;
+  var first = String(A.baseMemo || '').split('\n')[0] || ((a.ptName || '') + ' 간병인(' + (cg.name || '') + ') 간병비 지급');
+  var lb = t.name + ' ' + (c.label || a.label || '');
+  var advDate = m.rec.advDate || a.date;
+  var p = hrExpMake({
+    key: String(cg.id) + '|' + a.date + '|' + lb + '|' + (c.startDate || ''), kind: 'advance', cg: cg, label: lb,
+    date: a.date, rawDate: type === 'sabi' ? (a.rawDate || '') : '', amount: m.amount, ptName: a.ptName || '',
+    memo: first + '\n' + hrMgrMd(advDate) + ' ' + m.amount.toLocaleString() + '원(' + t.name + (type === 'sabi' ? ' - 실장님 정산' : '') + ' · ' + (a.label || '') + (days ? ' ' + days + '일분 전액' : '') + ')' + (m.rec.memo ? ' ' + m.rec.memo : ''),
+    careDaysOv: days, revAdj: days ? a.revAdj : 0, titleSuffix: t.tag,
+    bank: type === 'sabi' ? { bank: mp.bank || '', account: mp.account || '', holder: mp.holder || '' } : null,
+    noteExtra: type === 'sabi' ? '선지급(사비) 실장님 정산 — 수취인은 간병인, 입금 계좌는 실장님' + (mp.holder ? '(' + mp.holder + ')' : '') : '선지급(협회) — 급여 지급일보다 먼저 지급'
+  });
+  if(!p) return null;
+  if(type === 'hyup') p.payDateExact = advDate; // 협회 선지급은 실제로 먼저 준 날이 지급일자
+  if(a.hrSettled) p.hrSettled = true;
+  return p;
+}
+// 급여 카드 하단: [지출결의서 등록][💵 선지급] 한 줄 + 등록된 선지급의 전표 등록 영역
 // a: { date, rawDate, label, ptName, payKey(간병인 지급건 hrKey), revAdj, hrSettled }
-function hrMgrExpBtn(ovx, cg, a) {
-  if(!ovx || !ovx.mgr || !cg) return '';
-  var m = ovx.mgr, mp = hrMgrPay(), c = _payOvCards[ovx.key] || {};
-  var full = ovx.amount <= 0;
-  var days = full ? hrExpDaysFromMemo(m.baseMemo) : 0;
-  var first = String(m.baseMemo || '').split('\n')[0] || ((a.ptName || '') + ' 간병인(' + (cg.name || '') + ') 간병비 지급');
-  var lb = '선지급(사비) ' + (c.label || a.label || '');
-  var bankStr = ((mp.bank || '') + ' ' + (mp.account || '') + (mp.holder ? ' (' + mp.holder + ')' : '')).trim();
-  var warn = '';
+function hrAdvRow(payBtnHtml, ovx, cg, a) {
+  if(!ovx || !ovx.adv || !cg) return payBtnHtml || '';
+  var A = ovx.adv, encKey = encodeURIComponent(ovx.key).replace(/'/g, '%27');
+  var on = [A.hyup ? '협회' : '', A.sabi ? '사비' : ''].filter(Boolean).join('·');
+  var showBtn = A.gross > 0 || A.hasRec;
+  var advBtn = showBtn ? '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;' + (payBtnHtml ? 'flex:0 0 auto' : 'flex:1') + ';justify-content:center;white-space:nowrap;color:#B45309;border-color:#B45309' + (on ? ';background:#FEF3C7;font-weight:700' : '') + '" onclick="openCardAdvance(\'' + encKey + '\')">💵 선지급' + (on ? ' (' + on + ')' : '') + '</button>' : '';
+  var html = '<div style="display:flex;gap:6px;align-items:flex-end">' + (payBtnHtml ? '<div style="flex:1;min-width:0">' + payBtnHtml + '</div>' : '') + advBtn + '</div>';
+  if(!A.hyup && !A.sabi) return html;
+  var full = ovx.amount <= 0, warn = '';
   if(a.payKey) {
     var r = hrExpRegForKey(a.payKey, 0);
     if(r && r.status !== '반려' && Math.round(Number(r.amount) || 0) !== ovx.amount) {
-      warn = '<div style="font-size:11px;font-weight:700;color:var(--red);margin-top:2px">⚠️ 재무에 이미 등록된 간병인 지출결의서가 ' + Number(r.amount || 0).toLocaleString() + '원이에요 — 재무관리에서 '
+      warn = '<div style="font-size:11px;font-weight:700;color:var(--red);margin-top:6px">⚠️ 재무에 이미 등록된 간병인 급여 지출결의서가 ' + Number(r.amount || 0).toLocaleString() + '원이에요 — 재무관리에서 '
         + (full ? '그 건을 삭제(반려)해주세요 (간병인 이체 0원)' : ovx.amount.toLocaleString() + '원으로 고쳐주세요') + '</div>';
     }
   }
-  var head = '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #B45309">'
-    + '<div style="font-size:11px;font-weight:700;color:#B45309">💵 선지급(사비) 실장님 정산 ' + m.amount.toLocaleString() + '원' + (bankStr ? ' · 🏦 ' + payOvEsc(bankStr) : '') + '</div>' + warn;
-  if(!mp.account) return head + '<div style="font-size:11px;color:var(--red);margin-top:2px">실장님 계좌가 없어요 — "선지급(사비) 보기·변경"에서 계좌를 입력해주세요</div></div>';
-  var payload = hrExpMake({
-    key: String(cg.id) + '|' + a.date + '|' + lb + '|' + (c.startDate || ''), kind: 'advance', cg: cg, label: lb,
-    date: a.date, rawDate: a.rawDate || '', amount: m.amount, ptName: a.ptName || '',
-    memo: first + '\n' + hrMgrMd(m.rec.advDate || a.date) + ' ' + m.amount.toLocaleString() + '원(선지급(사비) - 실장님 정산 · ' + (a.label || '') + (days ? ' ' + days + '일분 전액' : '') + ')',
-    careDaysOv: days, revAdj: full ? a.revAdj : 0, titleSuffix: '(사비)',
-    bank: { bank: mp.bank || '', account: mp.account || '', holder: mp.holder || '' },
-    noteExtra: '선지급(사비) 실장님 정산 — 수취인은 간병인, 입금 계좌는 실장님' + (mp.holder ? '(' + mp.holder + ')' : '')
+  html += warn;
+  ['hyup', 'sabi'].forEach(function(type) {
+    var m = A[type]; if(!m) return;
+    var t = HR_ADV_TYPES[type], mp = hrMgrPay();
+    var who = type === 'hyup'
+      ? '간병인에게 ' + hrMgrMd(m.rec.advDate || a.date) + ' 지급'
+      : '실장님 정산' + (mp.account ? ' · 🏦 ' + payOvEsc(((mp.bank || '') + ' ' + mp.account + (mp.holder ? ' (' + mp.holder + ')' : '')).trim()) : '');
+    html += '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #B45309">'
+      + '<div style="font-size:11px;font-weight:700;color:#B45309">💵 ' + t.name + ' ' + m.amount.toLocaleString() + '원 · ' + who + '</div>';
+    if(type === 'sabi' && !mp.account) html += '<div style="font-size:11px;color:var(--red);margin-top:2px">실장님 계좌가 없어요 — "💵 선지급"에서 계좌를 입력해주세요</div>';
+    else html += hrExpBtnHtml(hrCardAdvPayload(type, ovx, cg, a));
+    html += '</div>';
   });
-  if(payload && a.hrSettled) payload.hrSettled = true;
-  return head + hrExpBtnHtml(payload) + '</div>';
+  return html;
 }
-function openMgrAdvance(k) {
+var _hrAdvNest = 0;
+// 선지급한 날짜의 대시보드 안내 카드 (협회는 그 날 전표를 등록할 수 있게 버튼도 같이)
+function hrCardAdvDayCards(dateStr) {
+  var out = [];
+  payOvList().forEach(function(u) {
+    if(!u || !u.adv || !HR_ADV_TYPES[u.adv] || !(Number(u.amount) > 0) || (u.advDate || u.date) !== dateStr) return;
+    var t = HR_ADV_TYPES[u.adv], btn = '';
+    if(u.adv === 'hyup' && u.date !== dateStr && !_hrAdvNest) {
+      _hrAdvNest++;
+      try {
+        var sk = hrExpCollectForDate(u.date), lb = t.name + ' ';
+        var k = Object.keys(sk).find(function(x){ var p = sk[x]; return p && p.kind === 'advance' && p.date === u.date && String(p.label || '').indexOf(lb) === 0 && String(p.label).slice(lb.length) === (u.label || '') && hrCgIdAlias(String(p.cgId)) === hrCgIdAlias(String(u.cgId)) && String(x).split('|').pop() === (u.startDate || ''); });
+        if(k) btn = hrExpBtnHtml(sk[k]);
+      } catch(e) { console.warn('선지급(협회) 전표 정보 계산 실패:', e); }
+      finally { _hrAdvNest--; }
+    }
+    out.push({ time: '', html:
+      '<div style="padding:10px 12px;border-left:3px solid #B45309;margin-bottom:8px;background:#FEF3C7;border-radius:0 var(--rsm) var(--rsm) 0">'
+      + '<div style="font-size:11px;font-weight:700;color:#B45309;margin-bottom:3px">💵 ' + t.name + '</div>'
+      + '<div style="font-size:14px;font-weight:700">' + payOvEsc(u.cgName || '') + (u.ptName ? ' (' + payOvEsc(u.ptName) + ')' : '') + '</div>'
+      + '<div style="font-size:15px;font-weight:900;color:#B45309;margin-top:4px">' + Number(u.amount).toLocaleString() + '원</div>'
+      + '<div style="font-size:11px;color:var(--gray);margin-top:2px">' + (u.adv === 'hyup' ? '협회가 간병인에게 먼저 지급' : '실장님이 개인 돈으로 먼저 지급') + ' · ' + payOvEsc(u.date || '') + ' ' + payOvEsc(u.label || '') + ' 카드에서 차감'
+      + (u.adv === 'sabi' ? ' · 실장님께는 급여 지급일에 정산' + (u.receipt ? ' · 이체확인증 받음' : ' · <b style="color:var(--red)">이체확인증 아직 안 받음</b>') : '') + '</div>'
+      + (u.memo ? '<div style="font-size:11px;color:var(--gray);margin-top:2px">📝 ' + payOvEsc(u.memo) + '</div>' : '')
+      + btn + '</div>' });
+  });
+  return out;
+}
+function openCardAdvance(k, type) {
   var key = decodeURIComponent(k);
   var c = _payOvCards[key];
   if(!c) { toast('카드 정보를 찾을 수 없어요. 캘린더를 다시 열어주세요', true); return; }
-  var mg = findPayOverride(key + HR_MGR_SUFFIX), mp = hrMgrPay();
+  var recs = { hyup: findPayOverride(key + HR_ADV_TYPES.hyup.suffix), sabi: findPayOverride(key + HR_ADV_TYPES.sabi.suffix) };
+  if(!type) type = (!recs.hyup && recs.sabi) ? 'sabi' : 'hyup';
+  var mg = recs[type], other = recs[type === 'hyup' ? 'sabi' : 'hyup'], mp = hrMgrPay();
   var gross = Math.round(Number(c.payAmount != null ? c.payAmount : c.origAmount) || 0);
+  var room = Math.max(0, gross - (other ? Math.round(Number(other.amount) || 0) : 0));
   var ek = encodeURIComponent(key).replace(/'/g, '%27');
   var f = function(label, html){ return '<div class="field"><label>' + label + '</label>' + html + '</div>'; };
+  var tab = function(tp, text) {
+    var onT = tp === type;
+    return '<button class="btn btn-sm" style="flex:1;justify-content:center;' + (onT ? 'background:#B45309;color:#fff;border-color:#B45309;font-weight:700' : 'color:#B45309;border-color:#B45309') + '" onclick="openCardAdvance(\'' + ek + '\',\'' + tp + '\')">' + text + (recs[tp] ? ' ✓' : '') + '</button>';
+  };
   document.getElementById('pay-ov-body').innerHTML =
-    '<div style="background:var(--surface2);border-radius:var(--rsm);padding:10px 12px;margin-bottom:1rem;font-size:12px;color:var(--gray);line-height:1.7">'
+    '<div style="background:var(--surface2);border-radius:var(--rsm);padding:10px 12px;margin-bottom:.75rem;font-size:12px;color:var(--gray);line-height:1.7">'
     + '<div><b style="color:var(--black)">' + payOvEsc(c.cgName) + (c.ptName ? ' (' + payOvEsc(c.ptName) + ')' : '') + '</b></div>'
-    + '<div>' + payOvEsc(c.label) + ' · 카드 날짜 ' + payOvEsc(c.date) + ' · 카드 금액 <b style="color:var(--black)">' + gross.toLocaleString() + '원</b></div>'
-    + '<div style="color:#B45309;margin-top:2px">실장님이 개인 돈으로 먼저 준 금액이에요. 간병인 이체액이 그만큼 줄고, 같은 지급일에 실장님 계좌로 정산 지출결의서가 따로 나가요.</div></div>'
-    + f('실장님이 먼저 준 금액(원) <span style="color:var(--red)">*</span>', '<input type="number" id="mgr-adv-amount" min="1" step="1" value="' + payOvEsc(mg ? mg.amount : gross) + '">')
-    + f('실장님이 지급한 날짜 <span style="color:var(--red)">*</span>', '<input type="date" id="mgr-adv-date" value="' + payOvEsc(mg && mg.advDate ? mg.advDate : c.date) + '">')
-    + '<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 .875rem"><input type="checkbox" id="mgr-adv-receipt"' + (mg && mg.receipt ? ' checked' : '') + '> 실장님 이체확인증 받음</label>'
-    + f('메모 (선택)', '<input type="text" id="mgr-adv-memo" value="' + payOvEsc(mg ? (mg.memo || '') : '') + '" placeholder="예: 간병인 당일 지급 요청">')
-    + '<div style="font-size:11px;font-weight:700;color:var(--gray);margin:.5rem 0 4px">실장님 정산 계좌 (한 번 넣으면 다음부터 자동으로 채워져요)</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-    + f('은행 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-bank" value="' + payOvEsc(mp.bank || '') + '" placeholder="예: 국민은행">')
-    + f('예금주 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-holder" value="' + payOvEsc(mp.holder || '') + '">')
+    + '<div>' + payOvEsc(c.label) + ' · 카드 날짜 ' + payOvEsc(c.date) + ' · 카드 금액 <b style="color:var(--black)">' + gross.toLocaleString() + '원</b></div></div>'
+    + '<div style="display:flex;gap:6px;margin-bottom:.75rem">' + tab('hyup', '협회') + tab('sabi', '사비') + '</div>'
+    + '<div style="font-size:12px;color:#92400E;background:#FEF3C7;border-radius:var(--rsm);padding:8px 10px;margin-bottom:.875rem;line-height:1.6">'
+    + (type === 'hyup'
+      ? '<b>선지급(협회)</b> — 협회 돈으로 간병인에게 먼저 지급한 금액이에요.<br>지출결의서 2건: ① 간병인 · 선지급액 · <b>선지급한 날</b> ② 간병인 · 나머지 · 급여 지급일'
+      : '<b>선지급(사비)</b> — 실장님이 개인 돈으로 간병인에게 먼저 준 금액이에요.<br>지출결의서 2건: ① 간병인 · 나머지 ② <b>실장님 계좌</b> · 선지급액 (둘 다 급여 지급일)')
     + '</div>'
-    + f('계좌번호 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-account" value="' + payOvEsc(mp.account || '') + '">')
+    + f('먼저 지급한 금액(원) <span style="color:var(--red)">*</span>' + (other ? ' <span style="color:var(--gray);font-weight:400">(다른 선지급 제외 ' + room.toLocaleString() + '원까지)</span>' : ''), '<input type="number" id="mgr-adv-amount" min="1" step="1" value="' + payOvEsc(mg ? mg.amount : room) + '">')
+    + f('먼저 지급한 날짜 <span style="color:var(--red)">*</span>', '<input type="date" id="mgr-adv-date" value="' + payOvEsc(mg && mg.advDate ? mg.advDate : (c.date > todayStr() ? todayStr() : c.date)) + '">')
+    + (type === 'sabi' ? '<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 .875rem"><input type="checkbox" id="mgr-adv-receipt"' + (mg && mg.receipt ? ' checked' : '') + '> 실장님 이체확인증 받음</label>' : '')
+    + f('메모 (선택)', '<input type="text" id="mgr-adv-memo" value="' + payOvEsc(mg ? (mg.memo || '') : '') + '" placeholder="' + (type === 'hyup' ? '예: 간병인 요청으로 1일치 먼저 지급' : '예: 간병인 당일 지급 요청') + '">')
+    + (type === 'sabi'
+      ? '<div style="font-size:11px;font-weight:700;color:var(--gray);margin:.5rem 0 4px">실장님 정산 계좌 (한 번 넣으면 다음부터 자동으로 채워져요)</div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+        + f('은행 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-bank" value="' + payOvEsc(mp.bank || '') + '" placeholder="예: 국민은행">')
+        + f('예금주 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-holder" value="' + payOvEsc(mp.holder || '') + '">')
+        + '</div>'
+        + f('계좌번호 <span style="color:var(--red)">*</span>', '<input type="text" id="mgr-pay-account" value="' + payOvEsc(mp.account || '') + '">')
+      : '')
     + '<div style="display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap">'
-    + '<button class="btn btn-teal" style="flex:1;justify-content:center" onclick="saveMgrAdvance(\'' + ek + '\')">저장</button>'
-    + (mg ? '<button class="btn" style="color:var(--red);border-color:var(--red)" onclick="removeMgrAdvance(\'' + ek + '\')">선지급(사비) 삭제</button>' : '')
+    + '<button class="btn btn-teal" style="flex:1;justify-content:center" onclick="saveCardAdvance(\'' + ek + '\',\'' + type + '\')">저장</button>'
+    + (mg ? '<button class="btn" style="color:var(--red);border-color:var(--red)" onclick="removeCardAdvance(\'' + ek + '\',\'' + type + '\')">' + HR_ADV_TYPES[type].name + ' 삭제</button>' : '')
     + '<button class="btn" onclick="closeOverlay(\'pay-ov-overlay\')">닫기</button></div>';
-  var ttl = document.getElementById('pay-ov-title'); if(ttl) ttl.textContent = '💵 선지급(사비)';
+  var ttl = document.getElementById('pay-ov-title'); if(ttl) ttl.textContent = '💵 선지급';
   document.getElementById('pay-ov-overlay').classList.add('open');
 }
-function saveMgrAdvance(k) {
-  var key = decodeURIComponent(k);
+function saveCardAdvance(k, type) {
+  var key = decodeURIComponent(k), t = HR_ADV_TYPES[type];
   var c = _payOvCards[key];
-  if(!c) { toast('카드 정보를 찾을 수 없어요. 캘린더를 다시 열어주세요', true); return; }
+  if(!c || !t) { toast('카드 정보를 찾을 수 없어요. 캘린더를 다시 열어주세요', true); return; }
   var v = function(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
   var gross = Math.round(Number(c.payAmount != null ? c.payAmount : c.origAmount) || 0);
+  var other = findPayOverride(key + HR_ADV_TYPES[type === 'hyup' ? 'sabi' : 'hyup'].suffix);
+  var room = Math.max(0, gross - (other ? Math.round(Number(other.amount) || 0) : 0));
   var amount = Math.round(Number(v('mgr-adv-amount')));
-  if(!isFinite(amount) || amount <= 0) { toast('실장님이 먼저 준 금액을 입력해주세요', true); return; }
-  if(amount > gross) { toast('이 카드 금액(' + gross.toLocaleString() + '원)보다 많아요 — 넘는 금액은 다음 급여 카드에 따로 등록해주세요', true); return; }
+  if(!isFinite(amount) || amount <= 0) { toast('먼저 지급한 금액을 입력해주세요', true); return; }
+  if(amount > room) { toast('이 카드에서 뺄 수 있는 금액(' + room.toLocaleString() + '원)보다 많아요 — 넘는 금액은 다음 급여 카드에 따로 등록해주세요', true); return; }
   var advDate = v('mgr-adv-date');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(advDate)) { toast('실장님이 지급한 날짜를 입력해주세요', true); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(advDate)) { toast('먼저 지급한 날짜를 입력해주세요', true); return; }
   var bank = v('mgr-pay-bank'), account = v('mgr-pay-account'), holder = v('mgr-pay-holder');
-  if(!bank || !account || !holder) { toast('실장님 정산 계좌(은행·예금주·계좌번호)를 입력해주세요', true); return; }
-  var mkey = key + HR_MGR_SUFFIX;
+  if(type === 'sabi' && (!bank || !account || !holder)) { toast('실장님 정산 계좌(은행·예금주·계좌번호)를 입력해주세요', true); return; }
+  var mkey = key + t.suffix;
   var list = payOvList().slice();
   var idx = list.findIndex(function(u){ return u && u.key === mkey; });
   var rec = {
-    id: idx >= 0 ? list[idx].id : genId(), key: mkey, mgr: true, baseKey: key, cgId: c.cgId, cgName: c.cgName, ptName: c.ptName,
+    id: idx >= 0 ? list[idx].id : genId(), key: mkey, adv: type, mgr: type === 'sabi', baseKey: key, cgId: c.cgId, cgName: c.cgName, ptName: c.ptName,
     startDate: c.startDate, date: c.date, label: c.label, amount: amount, advDate: advDate,
-    receipt: !!(document.getElementById('mgr-adv-receipt') || {}).checked, memo: v('mgr-adv-memo'),
+    receipt: type === 'sabi' ? !!(document.getElementById('mgr-adv-receipt') || {}).checked : false, memo: v('mgr-adv-memo'),
     createdAt: idx >= 0 ? (list[idx].createdAt || todayStr()) : todayStr(), updatedAt: todayStr()
   };
   if(idx >= 0) list[idx] = rec; else list.push(rec);
   cfg.payOverrides = list;
-  cfg.mgrPay = { bank: bank, account: account, holder: holder };
+  if(type === 'sabi') cfg.mgrPay = { bank: bank, account: account, holder: holder };
   markCfgEdited();
   save();
   closeOverlay('pay-ov-overlay');
   refreshCalendarIfOpen();
-  toast('💵 선지급(사비) ' + amount.toLocaleString() + '원 등록 — 간병인 이체 ' + (gross - amount).toLocaleString() + '원');
+  toast('💵 ' + t.name + ' ' + amount.toLocaleString() + '원 등록 — 간병인 이체 ' + (room - amount).toLocaleString() + '원');
 }
-function removeMgrAdvance(k) {
-  var key = decodeURIComponent(k), mkey = key + HR_MGR_SUFFIX;
+function removeCardAdvance(k, type) {
+  var key = decodeURIComponent(k), t = HR_ADV_TYPES[type];
+  if(!t) return;
+  var mkey = key + t.suffix;
   var list = payOvList();
   var idx = list.findIndex(function(u){ return u && u.key === mkey; });
   if(idx === -1) { closeOverlay('pay-ov-overlay'); return; }
-  if(!confirm('선지급(사비)를 지우고 간병인에게 카드 금액 전액을 지급하는 것으로 되돌릴까요?\n(재무관리에 이미 등록한 지출결의서는 재무관리에서 따로 고쳐야 해요)')) return;
+  if(!confirm(t.name + '을(를) 지울까요? 간병인 이체액이 그만큼 다시 늘어나요.\n(재무관리에 이미 등록한 지출결의서는 재무관리에서 따로 고쳐야 해요)')) return;
   list = list.slice(); list.splice(idx, 1);
   cfg.payOverrides = list;
   markCfgEdited();
   save();
   closeOverlay('pay-ov-overlay');
   refreshCalendarIfOpen();
-  toast('↩️ 선지급(사비)를 지웠어요');
+  toast('↩️ ' + t.name + '을(를) 지웠어요');
 }
 function openPayOverride(k) {
   var key = decodeURIComponent(k);
@@ -16173,11 +16254,11 @@ function showCalDetail(dateStr, collectOnly) {
         + ovx.noteHtml
         + expenseHtml
         + hrPayDayNoteHtml(p.date, p.payDate || p.endDate)
-        + hrExpBtnHtml(hrExpMake({ key: payUnpaidKey(cg.id, p.date, p.label), kind: 'pay', cg: cg, label: p.label, date: p.date, rawDate: p.payDate || p.endDate, amount: ovx.amount,
+        + hrAdvRow(hrExpBtnHtml(hrExpMake({ key: payUnpaidKey(cg.id, p.date, p.label), kind: 'pay', cg: cg, label: p.label, date: p.date, rawDate: p.payDate || p.endDate, amount: ovx.amount,
             ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''),
             revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'entry', p, isMerged),
             memo: ovx.memo }))
-        + hrMgrExpBtn(ovx, cg, { date: p.date, rawDate: p.payDate || p.endDate, label: p.label, ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''), payKey: payUnpaidKey(cg.id, p.date, p.label), revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'entry', p, isMerged) })
+        , ovx, cg, { date: p.date, rawDate: p.payDate || p.endDate, label: p.label, ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''), payKey: payUnpaidKey(cg.id, p.date, p.label), revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'entry', p, isMerged) })
         + ovx.btnHtml
         + '</div>' });
       if(hpSp.hp > 0) {
@@ -16222,19 +16303,8 @@ function showCalDetail(dateStr, collectOnly) {
         + '</div>' });
     });
   });
-  // (26_12_22_02) 선지급(사비) — 실장님이 먼저 준 날짜에도 안내 카드 표시 (정산 지출결의서는 그 급여 카드에서 등록)
-  payOvList().forEach(function(u) {
-    if(!u || !u.mgr || !(Number(u.amount) > 0) || (u.advDate || u.date) !== dateStr) return;
-    payEvents.push({ time: '', html:
-      '<div style="padding:10px 12px;border-left:3px solid #B45309;margin-bottom:8px;background:#FEF3C7;border-radius:0 var(--rsm) var(--rsm) 0">'
-      + '<div style="font-size:11px;font-weight:700;color:#B45309;margin-bottom:3px">💵 선지급(사비)</div>'
-      + '<div style="font-size:14px;font-weight:700">' + payOvEsc(u.cgName || '') + (u.ptName ? ' (' + payOvEsc(u.ptName) + ')' : '') + '</div>'
-      + '<div style="font-size:15px;font-weight:900;color:#B45309;margin-top:4px">' + Number(u.amount).toLocaleString() + '원</div>'
-      + '<div style="font-size:11px;color:var(--gray);margin-top:2px">실장님이 개인 돈으로 먼저 지급 · ' + payOvEsc(u.date || '') + ' ' + payOvEsc(u.label || '') + ' 카드에서 차감하고 실장님께 정산'
-      + (u.receipt ? ' · 이체확인증 받음' : ' · <b style="color:var(--red)">이체확인증 아직 안 받음</b>') + '</div>'
-      + (u.memo ? '<div style="font-size:11px;color:var(--gray);margin-top:2px">📝 ' + payOvEsc(u.memo) + '</div>' : '')
-      + '</div>' });
-  });
+  // (26_12_22_03) 급여 카드에서 등록한 선지급(협회·사비) — 먼저 지급한 날짜에도 안내 카드 표시
+  hrCardAdvDayCards(dateStr).forEach(function(ev){ payEvents.push(ev); });
   // 현장 취소(도착 후 취소) 처리된 간병인 — 고정 지급액(15,000원)을 정규/최종정산과 별개로 표시
   caregivers.forEach(function(cg) {
     if(!cg.onsiteCancelDate || cg.onsiteCancelDate !== dateStr) return;
@@ -16382,11 +16452,11 @@ function showCalDetail(dateStr, collectOnly) {
       + reserveStr
       + expenseHtml
       + hrPayDayNoteHtml(dateStr, cg.endDate)
-      + hrExpBtnHtml(hrExpMake({ key: payUnpaidKey(cg.id, dateStr, '최종 정산 (근무 마감)'), kind: 'pay', cg: cg, label: '최종 정산 (근무 마감)', date: dateStr, rawDate: cg.endDate, amount: ovx.amount,
+      + hrAdvRow(hrExpBtnHtml(hrExpMake({ key: payUnpaidKey(cg.id, dateStr, '최종 정산 (근무 마감)'), kind: 'pay', cg: cg, label: '최종 정산 (근무 마감)', date: dateStr, rawDate: cg.endDate, amount: ovx.amount,
           ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''),
           revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'final'),
           memo: ovx.memo }))
-      + hrMgrExpBtn(ovx, cg, { date: dateStr, rawDate: cg.endDate, label: '최종 정산 (근무 마감)', ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''), payKey: payUnpaidKey(cg.id, dateStr, '최종 정산 (근무 마감)'), revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'final') })
+      , ovx, cg, { date: dateStr, rawDate: cg.endDate, label: '최종 정산 (근무 마감)', ptName: pt ? pt.name : (histFallback ? (histFallback.patientName||'') : ''), payKey: payUnpaidKey(cg.id, dateStr, '최종 정산 (근무 마감)'), revAdj: hrCardRevAdj(cg, pt ? pt.id : (cg.patientId || cg.earlyEndPatientId || (histFallback ? histFallback.patientId : '')), 'final') })
       + ovx.btnHtml
       + '</div>' });
     } // (26_10_23_01) !mergedIntoWeek
@@ -16504,8 +16574,8 @@ function showCalDetail(dateStr, collectOnly) {
         + estimateNote
         + bankHtml
         + expenseHtml
-        + hrExpBtnHtml(Object.assign(hrExpMake({ key: hfKey, kind: 'pay', cg: cg, label: '최종 정산', date: dateStr, amount: ovx.amount, ptName: h.patientName || '', memo: expenseMsg, revAdj: hrCardRevAdj(vcgHf, h.patientId, 'final') }), { hrSettled: isSettledV }))
-        + hrMgrExpBtn(ovx, cg, { date: dateStr, label: '최종 정산', ptName: h.patientName || '', payKey: hfKey, revAdj: hrCardRevAdj(vcgHf, h.patientId, 'final'), hrSettled: isSettledV })
+        + hrAdvRow(hrExpBtnHtml(Object.assign(hrExpMake({ key: hfKey, kind: 'pay', cg: cg, label: '최종 정산', date: dateStr, amount: ovx.amount, ptName: h.patientName || '', memo: expenseMsg, revAdj: hrCardRevAdj(vcgHf, h.patientId, 'final') }), { hrSettled: isSettledV }))
+        , ovx, cg, { date: dateStr, label: '최종 정산', ptName: h.patientName || '', payKey: hfKey, revAdj: hrCardRevAdj(vcgHf, h.patientId, 'final'), hrSettled: isSettledV })
         + ovx.btnHtml
         + ((isSettledV || hfRegWait) ? '' : '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;width:100%;justify-content:center" onclick="markAssignHistorySettled(\'' + cg.id + '\',\'' + h.patientId + '\',\'' + h.startDate + '\')">✅ 정산 완료 처리</button>')
         + '</div>' });
@@ -16603,8 +16673,8 @@ function showCalDetail(dateStr, collectOnly) {
           + bankHtml
           + reserveStr
           + expenseHtml
-          + hrExpBtnHtml(hrExpMake({ key: 'H|' + cg.id + '|' + vp.date + '|' + vp.label + '|' + h.startDate, kind: 'pay', cg: cg, label: vp.label, date: vp.date, amount: ovx.amount, ptName: h.patientName || '', memo: expenseMsg, revAdj: hrCardRevAdj(virtualCg, h.patientId, 'entry', vp, vIsMerged) }))
-          + hrMgrExpBtn(ovx, cg, { date: vp.date, label: vp.label, ptName: h.patientName || '', payKey: 'H|' + cg.id + '|' + vp.date + '|' + vp.label + '|' + h.startDate, revAdj: hrCardRevAdj(virtualCg, h.patientId, 'entry', vp, vIsMerged) })
+          + hrAdvRow(hrExpBtnHtml(hrExpMake({ key: 'H|' + cg.id + '|' + vp.date + '|' + vp.label + '|' + h.startDate, kind: 'pay', cg: cg, label: vp.label, date: vp.date, amount: ovx.amount, ptName: h.patientName || '', memo: expenseMsg, revAdj: hrCardRevAdj(virtualCg, h.patientId, 'entry', vp, vIsMerged) }))
+          , ovx, cg, { date: vp.date, label: vp.label, ptName: h.patientName || '', payKey: 'H|' + cg.id + '|' + vp.date + '|' + vp.label + '|' + h.startDate, revAdj: hrCardRevAdj(virtualCg, h.patientId, 'entry', vp, vIsMerged) })
           + ovx.btnHtml
           + '</div>' });
         if(vSp.hp > 0) {
