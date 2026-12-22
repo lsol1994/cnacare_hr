@@ -96,6 +96,7 @@ aside{background:var(--surface);border-right:1px solid var(--border);padding:1.2
 .cal-card-c .cal-period{font-size:12px;font-weight:700;color:var(--black);margin-top:3px;line-height:1.5}
 .cal-card-c .cal-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:6px}
 .cal-card-c .cal-actions .cal-exp-btn{width:auto !important;margin-top:0 !important}
+.cal-card-c .cal-exp-sub{width:auto !important}
 .cal-more-wrap{position:relative;display:inline-flex}
 .cal-more-btn{min-width:34px;justify-content:center;font-weight:900;letter-spacing:1px}
 .cal-more-menu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(28,26,23,.18);padding:6px;flex-direction:column;gap:2px}
@@ -2780,7 +2781,7 @@ let _journalFmt    = 'xlsx';
 // 2026-08-31: 기기마다 브라우저 캐시에 각자 다른(낡은) 버전이 남아있어서, 이미 고친 동기화
 // 버그가 일부 기기에서는 여전히 재현되는 것처럼 보이던 문제가 있었음. 배포마다 이 값을 올리고,
 // 저장소 루트의 version.txt 파일도 같은 값으로 갱신해야 함. (한쪽만 바꾸면 새 버전 감지가 안 됨)
-const APP_BUILD = '26_12_22_03';
+const APP_BUILD = '26_12_22_04';
 let _versionCheckTimer = null;
 function checkForNewVersion() {
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -15300,7 +15301,12 @@ function calCompactCards() {
     Array.prototype.slice.call(card.children).forEach(function(ch){
       if(ch.textContent && ch.textContent.indexOf('💳 실제 지급일:') === 0 && !ch.querySelector('button')) { ch.style.marginRight = 'auto'; ch.style.marginTop = '0'; ch.classList.add('cal-payday'); bar.appendChild(ch); }
     });
-    bar.appendChild(expBtn);
+    // (26_12_22_04) 선지급 전표 버튼(cal-exp-sub)은 옮기지 않고, 💵 선지급 버튼은 [⋯]가 아니라 지출결의서 등록 바로 옆에 둠
+    // (26_12_22_03에서는 선지급 버튼이 [⋯] 안으로 접혀 들어가 카드에서 안 보였음)
+    if(!expBtn.classList.contains('cal-exp-sub')) bar.appendChild(expBtn);
+    else { var mainExp = card.querySelector('.cal-exp-btn:not(.cal-exp-sub)'); if(mainExp) bar.appendChild(mainExp); }
+    var advB = card.querySelector('.cal-adv-btn');
+    if(advB) { advB.style.marginTop = '0'; advB.style.flex = '0 0 auto'; bar.appendChild(advB); }
     if(menu.children.length) {
       var wrap = document.createElement('span'); wrap.className = 'cal-more-wrap';
       var dots = document.createElement('button'); dots.type = 'button'; dots.className = 'btn btn-sm cal-more-btn'; dots.textContent = '⋯'; dots.title = '더보기';
@@ -15797,7 +15803,7 @@ function hrAdvRow(payBtnHtml, ovx, cg, a) {
   var A = ovx.adv, encKey = encodeURIComponent(ovx.key).replace(/'/g, '%27');
   var on = [A.hyup ? '협회' : '', A.sabi ? '사비' : ''].filter(Boolean).join('·');
   var showBtn = A.gross > 0 || A.hasRec;
-  var advBtn = showBtn ? '<button class="btn btn-sm cal-ov-btn" style="margin-top:6px;' + (payBtnHtml ? 'flex:0 0 auto' : 'flex:1') + ';justify-content:center;white-space:nowrap;color:#B45309;border-color:#B45309' + (on ? ';background:#FEF3C7;font-weight:700' : '') + '" onclick="openCardAdvance(\'' + encKey + '\')">💵 선지급' + (on ? ' (' + on + ')' : '') + '</button>' : '';
+  var advBtn = showBtn ? '<button class="btn btn-sm cal-adv-btn" style="margin-top:6px;' + (payBtnHtml ? 'flex:0 0 auto' : 'flex:1') + ';justify-content:center;white-space:nowrap;color:#B45309;border-color:#B45309' + (on ? ';background:#FEF3C7;font-weight:700' : '') + '" onclick="openCardAdvance(\'' + encKey + '\')">💵 선지급' + (on ? ' (' + on + ')' : '') + '</button>' : '';
   var html = '<div style="display:flex;gap:6px;align-items:flex-end">' + (payBtnHtml ? '<div style="flex:1;min-width:0">' + payBtnHtml + '</div>' : '') + advBtn + '</div>';
   if(!A.hyup && !A.sabi) return html;
   var full = ovx.amount <= 0, warn = '';
@@ -15818,7 +15824,7 @@ function hrAdvRow(payBtnHtml, ovx, cg, a) {
     html += '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #B45309">'
       + '<div style="font-size:11px;font-weight:700;color:#B45309">💵 ' + t.name + ' ' + m.amount.toLocaleString() + '원 · ' + who + '</div>';
     if(type === 'sabi' && !mp.account) html += '<div style="font-size:11px;color:var(--red);margin-top:2px">실장님 계좌가 없어요 — "💵 선지급"에서 계좌를 입력해주세요</div>';
-    else html += hrExpBtnHtml(hrCardAdvPayload(type, ovx, cg, a));
+    else html += hrExpBtnHtml(hrCardAdvPayload(type, ovx, cg, a)).replace('cal-exp-btn"', 'cal-exp-btn cal-exp-sub"'); // (26_12_22_04) 선지급 전표 버튼은 제자리(선지급 설명 아래)에 둠
     html += '</div>';
   });
   return html;
